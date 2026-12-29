@@ -1,0 +1,3070 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#0a0b0d" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="SubFlow" />
+  <link rel="manifest" href="data:application/manifest+json;charset=utf-8,%7B%22name%22%3A%22SubFlow%20Subscription%20%26%20Loan%20Tracker%22%2C%22short_name%22%3A%22SubFlow%22%2C%22display%22%3A%22standalone%22%2C%22background_color%22%3A%22%230a0b0d%22%2C%22theme_color%22%3A%22%2310b981%22%7D" />
+  <title>SubFlow — Subscriptions, Bills &amp; Loan Tracker</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', '-apple-system', 'BlinkMacSystemFont', 'Segoe UI', 'Roboto', 'sans-serif'],
+          },
+          colors: {
+            surface: {
+              950: '#0a0b0d',
+              900: '#121417',
+              850: '#191c21',
+              800: '#21252b',
+              700: '#2d323b',
+            }
+          }
+        }
+      }
+    };
+  </script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <style>
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      overflow-x: hidden;
+    }
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+    @keyframes fadeUp {
+      from { opacity: 0; transform: translateY(10px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    .animate-fade-up { animation: fadeUp 0.24s cubic-bezier(0.16, 1, 0.3, 1) forwards; }
+    @keyframes sheetIn {
+      from { transform: translateY(100%); }
+      to { transform: translateY(0); }
+    }
+    .animate-sheet-in { animation: sheetIn 0.28s cubic-bezier(0.16, 1, 0.3, 1) forwards; }
+    .progress-bar-fill { transition: width 0.5s cubic-bezier(0.16, 1, 0.3, 1); }
+    input[type="range"] {
+      accent-color: var(--accent, #10b981);
+    }
+    :root {
+      --accent: #10b981;
+      --accent-soft: rgba(16, 185, 129, 0.15);
+    }
+    .cc-card {
+      aspect-ratio: 1.586 / 1;
+      position: relative;
+      overflow: hidden;
+      border-radius: 1.25rem;
+    }
+    .cc-shine::before {
+      content: '';
+      position: absolute;
+      inset: 0;
+      background:
+        radial-gradient(circle at 85% 15%, rgba(255,255,255,0.22) 0%, rgba(255,255,255,0) 45%),
+        radial-gradient(circle at 12% 90%, rgba(255,255,255,0.14) 0%, rgba(255,255,255,0) 40%);
+      pointer-events: none;
+    }
+    .cc-pattern::after {
+      content: '';
+      position: absolute;
+      width: 220px;
+      height: 220px;
+      border-radius: 9999px;
+      border: 1px solid rgba(255,255,255,0.10);
+      right: -70px;
+      bottom: -95px;
+      pointer-events: none;
+    }
+    .accent-bg { background-color: var(--accent) !important; }
+    .accent-text { color: var(--accent) !important; }
+    .accent-soft-bg { background-color: var(--accent-soft) !important; }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-900 dark:bg-surface-950 dark:text-white transition-colors duration-200 min-h-screen">
+
+  <div id="app" class="min-h-screen flex flex-col">
+    <!-- Top Sticky Header -->
+    <header class="sticky top-0 z-30 border-b border-slate-200/70 dark:border-white/5 bg-slate-50/90 dark:bg-surface-950/90 backdrop-blur-md">
+      <div class="max-w-4xl mx-auto px-4 h-16 flex items-center justify-between gap-3">
+        <div id="header-left" class="flex items-center gap-3 min-w-0"></div>
+        <div id="header-right" class="flex items-center gap-2 shrink-0"></div>
+      </div>
+    </header>
+
+    <!-- Scrollable Main Content -->
+    <main id="main-content" class="flex-1 max-w-4xl w-full mx-auto px-4 pt-4 pb-28"></main>
+
+    <!-- Floating Bottom Navigation Bar (4 Tabs) -->
+    <nav id="bottom-nav" class="fixed bottom-0 left-0 right-0 z-40 pb-3 px-4 pointer-events-none">
+      <div class="max-w-lg mx-auto pointer-events-auto rounded-full border border-slate-200/80 dark:border-white/10 shadow-xl bg-white/90 dark:bg-[#16191e]/90 backdrop-blur-xl p-1.5 flex items-center justify-between gap-0.5">
+        <button data-nav="home" class="nav-btn flex-1 flex flex-col items-center justify-center py-2 px-1.5 rounded-full transition-all text-[10px] sm:text-[11px] font-semibold gap-0.5">
+          <i data-lucide="home" class="w-4 h-4"></i>
+          <span>Home</span>
+        </button>
+        <button data-nav="calendar" class="nav-btn flex-1 flex flex-col items-center justify-center py-2 px-1.5 rounded-full transition-all text-[10px] sm:text-[11px] font-semibold gap-0.5">
+          <i data-lucide="calendar-days" class="w-4 h-4"></i>
+          <span>Calendar</span>
+        </button>
+        <button data-nav="loans" class="nav-btn flex-1 flex flex-col items-center justify-center py-2 px-1.5 rounded-full transition-all text-[10px] sm:text-[11px] font-semibold gap-0.5">
+          <i data-lucide="landmark" class="w-4 h-4"></i>
+          <span>Loans</span>
+        </button>
+        <button data-nav="cards" class="nav-btn flex-1 flex flex-col items-center justify-center py-2 px-1.5 rounded-full transition-all text-[10px] sm:text-[11px] font-semibold gap-0.5">
+          <i data-lucide="credit-card" class="w-4 h-4"></i>
+          <span>Cards</span>
+        </button>
+        <button data-nav="settings" class="nav-btn flex-1 flex flex-col items-center justify-center py-2 px-1.5 rounded-full transition-all text-[10px] sm:text-[11px] font-semibold gap-0.5">
+          <i data-lucide="settings" class="w-4 h-4"></i>
+          <span>Settings</span>
+        </button>
+      </div>
+    </nav>
+  </div>
+
+  <!-- Modal / Bottom Sheet Host -->
+  <div id="modal-root" class="fixed inset-0 z-50 hidden">
+    <div id="modal-backdrop" class="absolute inset-0 bg-black/60 backdrop-blur-[2px] transition-opacity"></div>
+    <div id="modal-container" class="absolute inset-x-0 bottom-0 sm:inset-0 sm:flex sm:items-center sm:justify-center sm:p-4 pointer-events-none"></div>
+  </div>
+
+  <!-- Toast Host -->
+  <div id="toast-root" class="fixed top-20 left-1/2 -translate-x-1/2 z-[60] pointer-events-none flex flex-col items-center gap-2"></div>
+
+  <!-- Hidden File Input for JSON Import -->
+  <input id="import-file-input" type="file" accept=".json,application/json" class="hidden" />
+
+<script>
+(() => {
+  'use strict';
+
+  const STORAGE_KEY = 'subflow_tracker_v2';
+  let forecastChartInstance = null;
+  let calcChartInstance = null;
+
+  const CURRENCIES = {
+    INR: { symbol: '₹', code: 'INR', label: 'Indian Rupee (₹)' },
+    USD: { symbol: '$', code: 'USD', label: 'US Dollar ($)' },
+    EUR: { symbol: '€', code: 'EUR', label: 'Euro (€)' },
+    GBP: { symbol: '£', code: 'GBP', label: 'British Pound (£)' },
+  };
+
+  const CATEGORIES = {
+    'Loan':              { color: '#eab308', bg: 'rgba(234,179,8,0.16)', icon: 'landmark' },
+    'Insurance':         { color: '#3b82f6', bg: 'rgba(59,130,246,0.16)', icon: 'shield' },
+    'Entertainment':     { color: '#a855f7', bg: 'rgba(168,85,247,0.16)', icon: 'clapperboard' },
+    'Utilities':         { color: '#f59e0b', bg: 'rgba(245,158,11,0.16)', icon: 'zap' },
+    'Music':             { color: '#ec4899', bg: 'rgba(236,72,153,0.16)', icon: 'music' },
+    'Cloud & Storage':   { color: '#0ea5e9', bg: 'rgba(14,165,233,0.16)', icon: 'cloud' },
+    'Travel & Transit':  { color: '#10b981', bg: 'rgba(16,185,129,0.16)', icon: 'car' },
+    'AI & Productivity': { color: '#6366f1', bg: 'rgba(99,102,241,0.16)', icon: 'sparkles' },
+    'Essentials':        { color: '#14b8a6', bg: 'rgba(20,184,166,0.16)', icon: 'layers' },
+    'Health & Fitness':  { color: '#ef4444', bg: 'rgba(239,68,68,0.16)', icon: 'dumbbell' },
+    'Education':         { color: '#f97316', bg: 'rgba(249,115,22,0.16)', icon: 'graduation-cap' },
+  };
+
+  const PAYMENT_METHODS = ['UPI Autopay', 'Credit Card', 'Debit Card', 'Net Banking', 'Manual'];
+
+  const ACCENTS = {
+    emerald: { label: 'Emerald', hex: '#10b981', soft: 'rgba(16,185,129,0.16)' },
+    blue:    { label: 'Blue',    hex: '#3b82f6', soft: 'rgba(59,130,246,0.16)' },
+    violet:  { label: 'Violet',  hex: '#8b5cf6', soft: 'rgba(139,92,246,0.16)' },
+    amber:   { label: 'Amber',   hex: '#f59e0b', soft: 'rgba(245,158,11,0.16)' },
+    rose:    { label: 'Rose',    hex: '#f43f5e', soft: 'rgba(244,63,94,0.16)' },
+  };
+
+  const CARD_NETWORKS = {
+    visa: {
+      label: 'Visa',
+      gradient: 'linear-gradient(135deg, #0b1938 0%, #1d4ed8 58%, #0284c7 100%)',
+      accentText: '#bae6fd',
+      chipBg: '#fbbf24',
+      logo: `<svg width="56" height="20" viewBox="0 0 64 22" fill="none"><text x="62" y="18" text-anchor="end" fill="#ffffff" font-family="Inter,Arial,sans-serif" font-weight="900" font-style="italic" font-size="22" letter-spacing="0.5">VISA</text></svg>`,
+      miniIcon: `<svg width="26" height="14" viewBox="0 0 40 16" fill="none"><rect width="40" height="16" rx="3" fill="#1d4ed8"/><text x="20" y="12" text-anchor="middle" fill="#fff" font-size="9.5" font-weight="900" font-style="italic" font-family="Inter,sans-serif">VISA</text></svg>`,
+      maskFmt: (last4, reveal) => reveal ? `XXXX  XXXX  XXXX  ${last4}` : `••••  ••••  ••••  ${last4}`,
+    },
+    amex: {
+      label: 'American Express',
+      gradient: 'linear-gradient(135deg, #064e63 0%, #0284c7 52%, #38bdf8 100%)',
+      accentText: '#e0f2fe',
+      chipBg: '#fde68a',
+      logo: `<svg width="58" height="28" viewBox="0 0 64 30" fill="none"><rect x="2" y="2" width="60" height="26" rx="5" fill="rgba(255,255,255,0.16)" stroke="rgba(255,255,255,0.55)" stroke-width="1.2"/><text x="32" y="13.5" text-anchor="middle" fill="#ffffff" font-family="Inter,Arial,sans-serif" font-weight="900" font-size="9" letter-spacing="1.2">AMERICAN</text><text x="32" y="23" text-anchor="middle" fill="#ffffff" font-family="Inter,Arial,sans-serif" font-weight="900" font-size="9" letter-spacing="1.5">EXPRESS</text></svg>`,
+      miniIcon: `<svg width="26" height="14" viewBox="0 0 40 16" fill="none"><rect width="40" height="16" rx="3" fill="#0284c7"/><text x="20" y="11.5" text-anchor="middle" fill="#fff" font-size="8" font-weight="900" font-family="Inter,sans-serif">AMEX</text></svg>`,
+      maskFmt: (last4, reveal) => reveal ? `XXXX  XXXXXX  X${last4}` : `••••  ••••••  •${last4}`,
+    },
+    rupay: {
+      label: 'RuPay',
+      gradient: 'linear-gradient(135deg, #1e1b4b 0%, #0f766e 56%, #f97316 100%)',
+      accentText: '#ffedd5',
+      chipBg: '#fcd34d',
+      logo: `<svg width="68" height="24" viewBox="0 0 76 26" fill="none"><text x="2" y="18" fill="#ffffff" font-family="Inter,Arial,sans-serif" font-weight="900" font-style="italic" font-size="18">RuPay</text><polygon points="59,4 66,12.5 59,21 63,21 70,12.5 63,4" fill="#f97316"/><polygon points="65,4 72,12.5 65,21 68.5,21 75.5,12.5 68.5,4" fill="#22c55e"/></svg>`,
+      miniIcon: `<svg width="26" height="14" viewBox="0 0 40 16" fill="none"><rect width="40" height="16" rx="3" fill="#0f766e"/><text x="17" y="11.5" text-anchor="middle" fill="#fff" font-size="7.5" font-weight="900" font-style="italic" font-family="Inter,sans-serif">RuPay</text><polygon points="31,3 35,8 31,13 33.5,13 37.5,8 33.5,3" fill="#f97316"/></svg>`,
+      maskFmt: (last4, reveal) => reveal ? `XXXX  XXXX  XXXX  ${last4}` : `••••  ••••  ••••  ${last4}`,
+    },
+    mastercard: {
+      label: 'Mastercard',
+      gradient: 'linear-gradient(135deg, #111827 0%, #1f2937 58%, #374151 100%)',
+      accentText: '#fde68a',
+      chipBg: '#fbbf24',
+      logo: `<svg width="46" height="26" viewBox="0 0 48 28" fill="none"><circle cx="18" cy="14" r="10" fill="#EB001B"/><circle cx="30" cy="14" r="10" fill="#F79E1B" fill-opacity="0.92"/></svg>`,
+      miniIcon: `<svg width="26" height="14" viewBox="0 0 40 16" fill="none"><rect width="40" height="16" rx="3" fill="#1f2937"/><circle cx="16.5" cy="8" r="4.8" fill="#EB001B"/><circle cx="23.5" cy="8" r="4.8" fill="#F79E1B" fill-opacity="0.92"/></svg>`,
+      maskFmt: (last4, reveal) => reveal ? `XXXX  XXXX  XXXX  ${last4}` : `••••  ••••  ••••  ${last4}`,
+    },
+  };
+
+  function emvChipSvg(color = '#fbbf24') {
+    return `<svg width="34" height="26" viewBox="0 0 36 28" fill="none">
+      <rect x="1" y="1" width="34" height="26" rx="5" fill="${color}" fill-opacity="0.9" stroke="rgba(0,0,0,0.28)" stroke-width="1"/>
+      <path d="M1 10h11M1 18h11M24 10h11M24 18h11M12 1v26M24 1v26" stroke="rgba(0,0,0,0.28)" stroke-width="1"/>
+    </svg>`;
+  }
+
+  function contactlessSvg() {
+    return `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="rgba(255,255,255,0.75)" stroke-width="2" stroke-linecap="round">
+      <path d="M8.5 8.5a5 5 0 0 1 0 7"/><path d="M12 5.5a9.5 9.5 0 0 1 0 13"/><path d="M15.5 3a13 13 0 0 1 0 18"/>
+    </svg>`;
+  }
+
+  function buildSeedCards() {
+    return [
+      {
+        id: 'card-hdfc-visa',
+        bank: 'HDFC Regalia',
+        network: 'visa',
+        last4: '4821',
+        holder: 'CARDHOLDER',
+        expiry: '08/29',
+        limit: 300000,
+        outstanding: 24580,
+        statementDay: 15,
+        dueDay: addDays(todayMidnight(), 1).getDate(),
+        revealed: false,
+      },
+      {
+        id: 'card-icici-rupay',
+        bank: 'ICICI Coral RuPay',
+        network: 'rupay',
+        last4: '9034',
+        holder: 'CARDHOLDER',
+        expiry: '11/28',
+        limit: 150000,
+        outstanding: 8420,
+        statementDay: 20,
+        dueDay: 10,
+        revealed: false,
+      },
+      {
+        id: 'card-amex-plat',
+        bank: 'Amex Platinum Travel',
+        network: 'amex',
+        last4: '1007',
+        holder: 'CARDHOLDER',
+        expiry: '05/30',
+        limit: 400000,
+        outstanding: 31200,
+        statementDay: 12,
+        dueDay: 2,
+        revealed: false,
+      },
+    ];
+  }
+  const USAGE_TAGS = ['', 'Daily', 'Weekly', 'Rarely Used'];
+
+  const CYCLES = [
+    { value: 'weekly', label: 'Weekly', days: 7, perMonth: 52 / 12 },
+    { value: 'monthly', label: 'Monthly', days: 30, perMonth: 1 },
+    { value: 'quarterly', label: 'Quarterly', days: 91, perMonth: 1 / 3 },
+    { value: 'yearly', label: 'Yearly', days: 365, perMonth: 1 / 12 },
+  ];
+
+  function brandIconSvg(key, size = 24) {
+    const icons = {
+      spotify: `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="10.5" fill="#1DB954"/><path d="M16.8 10.7C13.7 8.9 8.6 8.7 5.7 9.6c-.5.1-.9-.1-1.1-.6-.1-.5.1-.9.6-1.1 3.4-1 9.1-.8 12.6 1.3.4.3.6.8.3 1.2-.2.4-.8.5-1.3.3zm-.2 2.8c-.2.3-.7.5-1 .2-2.6-1.6-6.5-2.1-9.6-1.1-.4.1-.8-.1-.9-.5-.1-.4.1-.8.5-.9 3.5-1.1 7.8-.5 10.8 1.3.3.2.4.7.2 1zm-1.1 2.7c-.2.3-.5.4-.8.2-2.2-1.4-5-1.7-8.3-.9-.3.1-.6-.1-.7-.4-.1-.3.1-.6.4-.7 3.6-.8 6.7-.5 9.2 1 .3.2.4.5.2.8z" fill="#0A0B0D"/></svg>`,
+      youtube: `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none"><rect x="2" y="5" width="20" height="14" rx="4" fill="#FF0000"/><path d="M10 9.3L15.2 12L10 14.7V9.3Z" fill="#fff"/></svg>`,
+      icloud: `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none"><path d="M7 18h10.5a4 4 0 0 0 .5-7.97A5.5 5.5 0 0 0 7.4 8.5 3.8 3.8 0 0 0 7 18Z" fill="#2196F3"/></svg>`,
+      netflix: `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none"><path d="M7 4h3.2l3.6 10.2V4H17v16h-3.2l-3.6-10.2V20H7V4Z" fill="#E50914"/></svg>`,
+      airtel: `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none"><path d="M13.5 4.2c-4.3 0-7.5 2.7-7.5 6.4 0 2.1 1.1 3.7 2.8 4.4-.2 1.2-.1 2.4.7 3.3 1.4 1.5 4.1 1.4 6.1-.4 1.7-1.5 2.6-3.9 2.6-6.6 0-4.4-1.8-7.1-4.7-7.1Zm1.3 9.7c-.8 1.5-2.1 2.6-3 2.3-.8-.3-.8-1.8-.3-3.1.5-1.3 1.4-2.2 2.2-1.9.8.3 1.7 1.3 1.1 2.7Z" fill="#E40000"/></svg>`,
+      prime: `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none"><rect x="2" y="5" width="20" height="14" rx="4" fill="#00A8E1"/><path d="M7 14.5c2.8 2 7.2 2 10 0" stroke="#fff" stroke-width="1.8" stroke-linecap="round"/><path d="M15.4 14.1l1.8.3-.5 1.8" stroke="#fff" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/><text x="12" y="12.2" text-anchor="middle" fill="#fff" font-size="6" font-weight="800" font-family="Inter,sans-serif">prime</text></svg>`,
+      chatgpt: `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="9" stroke="currentColor" stroke-width="1.7"/><path d="M12 6.5c2.1 0 3.8 1.7 3.8 3.8S14.1 14 12 14s-3.8-1.7-3.8-3.8M9 14.8c0-2.1 1.7-3.8 3.8-3.8" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/><circle cx="12" cy="12" r="2" fill="currentColor"/></svg>`,
+      claude: `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none"><path d="M12 3v18M3 12h18M5.6 5.6l12.8 12.8M18.4 5.6L5.6 18.4M8.5 3.6l7 16.8M15.5 3.6l-7 16.8" stroke="#D97757" stroke-width="2" stroke-linecap="round"/></svg>`,
+      duolingo: `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none"><rect x="4" y="5" width="16" height="14" rx="6" fill="#58CC02"/><circle cx="9.5" cy="11" r="2.2" fill="#fff"/><circle cx="14.5" cy="11" r="2.2" fill="#fff"/><circle cx="9.5" cy="11" r="1" fill="#1f2937"/><circle cx="14.5" cy="11" r="1" fill="#1f2937"/><path d="M10.5 14l1.5 1.5 1.5-1.5" fill="#FFC800"/></svg>`,
+      snapchat: `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none"><rect x="2" y="2" width="20" height="20" rx="5" fill="#FFFC00"/><path d="M12 6.5c2.2 0 3.7 1.7 3.7 4 0 .6 0 1.4-.1 1.9.4.2 1.1.3 1.4.6.2.2.1.6-.2.8-.6.3-1.1.4-1.3.7-.1.3.5 1.4 1.3 1.8.3.2.2.6-.1.7-.9.3-1.8.3-2.5.7-.5.3-1.1.8-2.2.8s-1.7-.5-2.2-.8c-.7-.4-1.6-.4-2.5-.7-.3-.1-.4-.5-.1-.7.8-.4 1.4-1.5 1.3-1.8-.2-.3-.7-.4-1.3-.7-.3-.2-.4-.6-.2-.8.3-.3 1-.4 1.4-.6-.1-.5-.1-1.3-.1-1.9 0-2.3 1.5-4 3.7-4Z" fill="#fff" stroke="#111" stroke-width="1.1"/></svg>`,
+      hotstar: `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none"><rect x="2" y="2" width="20" height="20" rx="5" fill="#1b2a6b"/><path d="M12 4.5l1.8 5.2 5.4.1-4.3 3.2 1.6 5.3L12 15.1l-4.5 3.2 1.6-5.3-4.3-3.2 5.4-.1L12 4.5Z" fill="#38bdf8"/></svg>`,
+      canva: `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="10" fill="#00C4CC"/><text x="12" y="15" text-anchor="middle" fill="#fff" font-size="8.5" font-weight="800" font-style="italic" font-family="Georgia,serif">C</text></svg>`,
+      onepassword: `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="9.5" fill="#0094F5"/><circle cx="12" cy="12" r="6" fill="#fff"/><rect x="11" y="8" width="2" height="8" rx="1" fill="#111827"/></svg>`,
+      xbox: `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="9.5" fill="#107C10"/><path d="M7.5 6.8c2.2 1.2 4.5 3.5 4.5 3.5s2.3-2.3 4.5-3.5M6.3 16.5c1.5-2.6 5.7-6.2 5.7-6.2s4.2 3.6 5.7 6.2" stroke="#fff" stroke-width="1.8" stroke-linecap="round"/></svg>`,
+      hbo: `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none"><rect x="2" y="6" width="20" height="12" rx="3" fill="#111827"/><text x="12" y="14.5" text-anchor="middle" fill="#fff" font-size="7" font-weight="900" font-family="Inter,sans-serif">HBO</text></svg>`,
+      blinkist: `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="9.5" fill="#2CE080"/><path d="M12 6.5c2.2 2.5 3.5 4.7 3.5 6.7a3.5 3.5 0 0 1-7 0c0-2 1.3-4.2 3.5-6.7Z" fill="#042315"/></svg>`,
+      insurance: `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none"><path d="M12 3l7.5 3.2v5.4c0 4.6-3.2 8.8-7.5 9.9-4.3-1.1-7.5-5.3-7.5-9.9V6.2L12 3Z" fill="#3b82f6"/><path d="M9 12.2l2 2 4.2-4.4" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>`,
+      suzuki: `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none"><rect x="2" y="2" width="20" height="20" rx="5" fill="#10b981" fill-opacity="0.2"/><path d="M7.5 14.5l9-5-4-2.5-5 3 4 2.5-4 2.5 4 2.5 5-3" stroke="#10b981" stroke-width="1.9" stroke-linejoin="round" stroke-linecap="round"/></svg>`,
+      applemusic: `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none"><rect x="2" y="2" width="20" height="20" rx="5" fill="#FA243C"/><path d="M16 6.8v7.8a2.2 2.2 0 1 1-1.5-2.1V9l-5 1.2v5.9a2.2 2.2 0 1 1-1.5-2.1V8.4L16 6.8Z" fill="#fff"/></svg>`,
+      gym: `<span style="font-size:${Math.round(size*0.92)}px;line-height:1;">🏋️</span>`,
+      wifi: `<span style="font-size:${Math.round(size*0.92)}px;line-height:1;">🌐</span>`,
+      emi: `<span style="font-size:${Math.round(size*0.92)}px;line-height:1;">🏦</span>`,
+      sip: `<span style="font-size:${Math.round(size*0.92)}px;line-height:1;">📈</span>`,
+      rent: `<span style="font-size:${Math.round(size*0.92)}px;line-height:1;">🏠</span>`,
+      fee: `<span style="font-size:${Math.round(size*0.92)}px;line-height:1;">🏫</span>`,
+      tv: `<span style="font-size:${Math.round(size*0.92)}px;line-height:1;">📺</span>`,
+      mobile: `<span style="font-size:${Math.round(size*0.92)}px;line-height:1;">📱</span>`,
+      puc: `<span style="font-size:${Math.round(size*0.92)}px;line-height:1;">🚗</span>`,
+      homeloan: `<span style="font-size:${Math.round(size*0.92)}px;line-height:1;">🏡</span>`,
+      carloan: `<span style="font-size:${Math.round(size*0.92)}px;line-height:1;">🚘</span>`,
+      personalloan: `<span style="font-size:${Math.round(size*0.92)}px;line-height:1;">💰</span>`,
+      generic: `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="9" fill="#6366f1" fill-opacity="0.2"/><path d="M12 7v10M7 12h10" stroke="#6366f1" stroke-width="2" stroke-linecap="round"/></svg>`,
+    };
+    return icons[key] || icons.generic;
+  }
+
+  const CATALOG_ESSENTIALS = [
+    { name: 'EMI', iconKey: 'emi', category: 'Loan', amount: 15000, cycle: 'monthly', website: '', paymentMethod: 'Net Banking' },
+    { name: 'Home Loan', iconKey: 'homeloan', category: 'Loan', amount: 30929, cycle: 'monthly', website: '', paymentMethod: 'Net Banking' },
+    { name: 'Car Loan', iconKey: 'carloan', category: 'Loan', amount: 12000, cycle: 'monthly', website: '', paymentMethod: 'Net Banking' },
+    { name: 'Personal Loan', iconKey: 'personalloan', category: 'Loan', amount: 9893, cycle: 'monthly', website: '', paymentMethod: 'Net Banking' },
+    { name: 'Gym', iconKey: 'gym', category: 'Health & Fitness', amount: 1500, cycle: 'monthly', website: '', paymentMethod: 'UPI Autopay' },
+    { name: 'Wi-Fi', iconKey: 'wifi', category: 'Utilities', amount: 799, cycle: 'monthly', website: '', paymentMethod: 'UPI Autopay' },
+    { name: 'SIP', iconKey: 'sip', category: 'Essentials', amount: 5000, cycle: 'monthly', website: '', paymentMethod: 'Net Banking' },
+    { name: 'Rent', iconKey: 'rent', category: 'Essentials', amount: 12000, cycle: 'monthly', website: '', paymentMethod: 'UPI Autopay' },
+    { name: 'Fee', iconKey: 'fee', category: 'Education', amount: 4500, cycle: 'quarterly', website: '', paymentMethod: 'Manual' },
+    { name: 'TV / DTH', iconKey: 'tv', category: 'Entertainment', amount: 350, cycle: 'monthly', website: '', paymentMethod: 'UPI Autopay' },
+    { name: 'Mobile Plan', iconKey: 'mobile', category: 'Utilities', amount: 299, cycle: 'monthly', website: '', paymentMethod: 'UPI Autopay' },
+    { name: 'PUC', iconKey: 'puc', category: 'Travel & Transit', amount: 150, cycle: 'yearly', website: '', paymentMethod: 'Manual' },
+  ];
+
+  const CATALOG_POPULAR = [
+    { name: '1Password', iconKey: 'onepassword', category: 'AI & Productivity', amount: 249, cycle: 'monthly', website: 'https://1password.com', paymentMethod: 'Credit Card' },
+    { name: 'Airtel', iconKey: 'airtel', category: 'Utilities', amount: 3600, cycle: 'yearly', website: 'https://www.airtel.in', paymentMethod: 'UPI Autopay' },
+    { name: 'Prime Video', iconKey: 'prime', category: 'Entertainment', amount: 1499, cycle: 'yearly', website: 'https://www.primevideo.com', paymentMethod: 'Credit Card' },
+    { name: 'Apple Music', iconKey: 'applemusic', category: 'Music', amount: 99, cycle: 'monthly', website: 'https://music.apple.com', paymentMethod: 'UPI Autopay' },
+    { name: 'Apple iCloud', iconKey: 'icloud', category: 'Cloud & Storage', amount: 219, cycle: 'monthly', website: 'https://www.icloud.com', paymentMethod: 'Credit Card' },
+    { name: 'Blinkist', iconKey: 'blinkist', category: 'Education', amount: 699, cycle: 'monthly', website: 'https://www.blinkist.com', paymentMethod: 'Credit Card' },
+    { name: 'Canva', iconKey: 'canva', category: 'AI & Productivity', amount: 500, cycle: 'monthly', website: 'https://www.canva.com', paymentMethod: 'Credit Card' },
+    { name: 'ChatGPT', iconKey: 'chatgpt', category: 'AI & Productivity', amount: 1950, cycle: 'monthly', website: 'https://chatgpt.com', paymentMethod: 'Credit Card' },
+    { name: 'Claude', iconKey: 'claude', category: 'AI & Productivity', amount: 1900, cycle: 'monthly', website: 'https://claude.ai', paymentMethod: 'Credit Card' },
+    { name: 'Duolingo', iconKey: 'duolingo', category: 'Education', amount: 1199, cycle: 'yearly', website: 'https://www.duolingo.com', paymentMethod: 'UPI Autopay' },
+    { name: 'HBO', iconKey: 'hbo', category: 'Entertainment', amount: 799, cycle: 'monthly', website: 'https://www.max.com', paymentMethod: 'Credit Card' },
+    { name: 'Jio Hotstar', iconKey: 'hotstar', category: 'Entertainment', amount: 1499, cycle: 'yearly', website: 'https://www.hotstar.com', paymentMethod: 'UPI Autopay' },
+    { name: 'Netflix', iconKey: 'netflix', category: 'Entertainment', amount: 649, cycle: 'monthly', website: 'https://www.netflix.com', paymentMethod: 'Credit Card' },
+    { name: 'Snapchat', iconKey: 'snapchat', category: 'Entertainment', amount: 49, cycle: 'monthly', website: 'https://www.snapchat.com', paymentMethod: 'UPI Autopay' },
+    { name: 'Spotify', iconKey: 'spotify', category: 'Music', amount: 250, cycle: 'monthly', website: 'https://open.spotify.com', paymentMethod: 'UPI Autopay' },
+    { name: 'YouTube Premium', iconKey: 'youtube', category: 'Entertainment', amount: 389, cycle: 'monthly', website: 'https://youtube.com/premium', paymentMethod: 'UPI Autopay' },
+    { name: 'Xbox Game Pass', iconKey: 'xbox', category: 'Entertainment', amount: 489, cycle: 'monthly', website: 'https://www.xbox.com', paymentMethod: 'Credit Card' },
+    { name: 'Car Insurance', iconKey: 'insurance', category: 'Insurance', amount: 22000, cycle: 'yearly', website: '', paymentMethod: 'Net Banking' },
+    { name: 'Suzuki Connect', iconKey: 'suzuki', category: 'Travel & Transit', amount: 2200, cycle: 'yearly', website: '', paymentMethod: 'UPI Autopay' },
+  ];
+
+  // Date Helpers
+  function todayMidnight() {
+    const d = new Date();
+    d.setHours(0, 0, 0, 0);
+    return d;
+  }
+  function addDays(date, days) {
+    const d = new Date(date.getTime());
+    d.setDate(d.getDate() + days);
+    return d;
+  }
+  function addMonths(date, months) {
+    const d = new Date(date.getTime());
+    d.setMonth(d.getMonth() + months);
+    return d;
+  }
+  function toIso(date) {
+    const y = date.getFullYear();
+    const m = String(date.getMonth() + 1).padStart(2, '0');
+    const day = String(date.getDate()).padStart(2, '0');
+    return `${y}-${m}-${day}`;
+  }
+  function parseIso(str) {
+    if (!str) return todayMidnight();
+    const [y, m, d] = str.split('-').map(Number);
+    const dt = new Date(y, (m || 1) - 1, d || 1);
+    dt.setHours(0, 0, 0, 0);
+    return dt;
+  }
+  function daysBetween(a, b) {
+    return Math.round((b.getTime() - a.getTime()) / 86400000);
+  }
+  function fmtShortDate(date) {
+    return date.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
+  }
+  function fmtMonthYear(date) {
+    return date.toLocaleDateString('en-US', { month: 'long', year: 'numeric' });
+  }
+  function fmtMonthShort(date) {
+    return date.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+  }
+  function fmtMonthLabel(date) {
+    return date.toLocaleDateString('en-US', { month: 'short', year: '2-digit' });
+  }
+  function cycleInfo(cycle) {
+    return CYCLES.find(c => c.value === cycle) || CYCLES[1];
+  }
+  function stepCycleDate(d, cycle, dir = 1) {
+    if (cycle === 'weekly') d.setDate(d.getDate() + 7 * dir);
+    else if (cycle === 'monthly') d.setMonth(d.getMonth() + 1 * dir);
+    else if (cycle === 'quarterly') d.setMonth(d.getMonth() + 3 * dir);
+    else if (cycle === 'yearly') d.setFullYear(d.getFullYear() + 1 * dir);
+  }
+
+  function getNextRenewal(sub) {
+    const base = parseIso(sub.lastBilled);
+    const now = todayMidnight();
+    let next = new Date(base.getTime());
+    let prev = new Date(base.getTime());
+    let guard = 0;
+    while (next < now && guard < 240) {
+      prev = new Date(next.getTime());
+      stepCycleDate(next, sub.cycle, 1);
+      guard++;
+    }
+    if (next.getTime() === base.getTime()) stepCycleDate(next, sub.cycle, 1);
+    const totalDays = Math.max(1, daysBetween(prev, next));
+    const daysLeft = Math.max(0, daysBetween(now, next));
+    const elapsedDays = Math.min(totalDays, Math.max(1, totalDays - daysLeft));
+    return { prev, next, totalDays, daysLeft, elapsedDays };
+  }
+
+  function getShareAmount(sub) {
+    const split = Math.max(1, Number(sub.splitCount || 1));
+    return Number(sub.amount || 0) / split;
+  }
+
+  function getMonthlyCost(sub) {
+    return getShareAmount(sub) * cycleInfo(sub.cycle).perMonth;
+  }
+
+  function hasPriceHike(sub) {
+    if (!Array.isArray(sub.history) || sub.history.length < 2) return null;
+    const sorted = [...sub.history].sort((a, b) => (b.startDate || '').localeCompare(a.startDate || ''));
+    const prev = sorted.find(h => h.status === 'expired');
+    if (!prev) return null;
+    const curMonthly = Number(sub.amount || 0) * cycleInfo(sub.cycle).perMonth;
+    const prevMonthly = Number(prev.amount || 0) * cycleInfo(prev.cycle).perMonth;
+    if (prevMonthly > 0 && curMonthly > prevMonthly * 1.01) {
+      return Math.round(((curMonthly - prevMonthly) / prevMonthly) * 100);
+    }
+    return null;
+  }
+
+  // Loan Math & Amortization Helpers
+  function calcEmi(principal, annualRatePct, tenureMonths) {
+    const P = Math.max(0, Number(principal || 0));
+    const n = Math.max(1, Math.round(Number(tenureMonths || 1)));
+    const r = Math.max(0, Number(annualRatePct || 0)) / 12 / 100;
+    if (P === 0) return 0;
+    if (r === 0) return P / n;
+    const factor = Math.pow(1 + r, n);
+    return (P * r * factor) / (factor - 1);
+  }
+
+  function buildAmortizationSchedule(principal, annualRatePct, tenureMonths, startDateIso, prepayAmount = 0, prepayAfterMonth = 1) {
+    const P0 = Math.max(0, Number(principal || 0));
+    const n = Math.max(1, Math.round(Number(tenureMonths || 1)));
+    const r = Math.max(0, Number(annualRatePct || 0)) / 12 / 100;
+    const emi = calcEmi(P0, annualRatePct, n);
+    const start = parseIso(startDateIso);
+
+    let balance = P0;
+    let totalInterest = 0;
+    let totalPrincipal = 0;
+    const rows = [];
+    const maxRows = 480;
+
+    for (let m = 1; m <= maxRows && balance > 0.5; m++) {
+      const opening = balance;
+      const interest = opening * r;
+      let principalPaid = Math.min(opening, emi - interest);
+      if (principalPaid < 0) principalPaid = 0;
+
+      // Optional lump-sum prepayment once after chosen month
+      let extraPaid = 0;
+      if (prepayAmount > 0 && m === prepayAfterMonth) {
+        extraPaid = Math.min(opening - principalPaid, prepayAmount);
+      }
+
+      const closing = Math.max(0, opening - principalPaid - extraPaid);
+      totalInterest += interest;
+      totalPrincipal += principalPaid + extraPaid;
+      const dueDate = addMonths(start, m);
+
+      rows.push({
+        month: m,
+        date: dueDate,
+        dateStr: fmtMonthLabel(dueDate),
+        opening,
+        emi: principalPaid + interest,
+        principal: principalPaid,
+        extra: extraPaid,
+        interest,
+        closing,
+      });
+
+      balance = closing;
+      if (closing <= 0.5) break;
+    }
+
+    return {
+      emi,
+      months: rows.length,
+      totalInterest,
+      totalPayment: totalPrincipal + totalInterest,
+      rows,
+    };
+  }
+
+  function getLoanSummary(sub) {
+    const lm = sub.loanMeta || {};
+    const principal = Number(lm.principal || 0);
+    const rate = Number(lm.rate || 0);
+    const tenureMonths = Number(lm.tenureMonths || 12);
+    const emisPaid = Math.min(tenureMonths, Math.max(0, Number(lm.emisPaid || 0)));
+    const startDate = lm.startDate || sub.startDate || sub.lastBilled;
+    const sched = buildAmortizationSchedule(principal, rate, tenureMonths, startDate);
+
+    const paidRow = emisPaid > 0 ? sched.rows[Math.min(emisPaid - 1, sched.rows.length - 1)] : null;
+    const principalRemaining = paidRow ? paidRow.closing : principal;
+    const principalPaid = principal - principalRemaining;
+    const remainingRows = sched.rows.slice(emisPaid);
+    const interestRemaining = remainingRows.reduce((s, r) => s + r.interest, 0);
+    const interestPaid = sched.rows.slice(0, emisPaid).reduce((s, r) => s + r.interest, 0);
+    const emisLeft = Math.max(0, sched.months - emisPaid);
+
+    return {
+      principal, rate, tenureMonths, emisPaid, emisLeft,
+      emi: sched.emi,
+      principalPaid, principalRemaining,
+      interestPaid, interestRemaining,
+      totalInterest: sched.totalInterest,
+      totalPayment: sched.totalPayment,
+      upcoming: remainingRows.slice(0, 6),
+      rows: sched.rows,
+      startDate,
+    };
+  }
+
+  function buildSeedSubscriptions() {
+    const now = todayMidnight();
+    const homeLoanPrincipal = 3500000;
+    const homeLoanRate = 8.75;
+    const homeLoanTenure = 240;
+    const homeLoanEmi = Math.round(calcEmi(homeLoanPrincipal, homeLoanRate, homeLoanTenure));
+
+    const personalLoanPrincipal = 300000;
+    const personalLoanRate = 11.5;
+    const personalLoanTenure = 36;
+    const personalLoanEmi = Math.round(calcEmi(personalLoanPrincipal, personalLoanRate, personalLoanTenure));
+
+    return [
+      {
+        id: 'sub-homeloan',
+        name: 'Home Loan',
+        iconKey: 'homeloan',
+        category: 'Loan',
+        amount: homeLoanEmi,
+        cycle: 'monthly',
+        status: 'active',
+        lastBilled: toIso(addDays(now, -25)),
+        startDate: toIso(addMonths(now, -36)),
+        website: '',
+        notes: 'Floating rate housing loan',
+        paymentMethod: 'Net Banking',
+        isTrial: false,
+        trialEndDate: '',
+        usageTag: 'Daily',
+        splitCount: 1,
+        loanMeta: {
+          type: 'home',
+          principal: homeLoanPrincipal,
+          rate: homeLoanRate,
+          tenureMonths: homeLoanTenure,
+          emisPaid: 36,
+          startDate: toIso(addMonths(now, -36)),
+        },
+        history: [
+          { id: 'h-hl-1', status: 'active', amount: homeLoanEmi, cycle: 'monthly', startDate: toIso(addMonths(now, -36)), endDate: null, paymentsCount: 36 },
+        ]
+      },
+      {
+        id: 'sub-personalloan',
+        name: 'Personal Loan',
+        iconKey: 'personalloan',
+        category: 'Loan',
+        amount: personalLoanEmi,
+        cycle: 'monthly',
+        status: 'active',
+        lastBilled: toIso(addDays(now, -18)),
+        startDate: toIso(addMonths(now, -12)),
+        website: '',
+        notes: '3-year personal loan',
+        paymentMethod: 'Net Banking',
+        isTrial: false,
+        trialEndDate: '',
+        usageTag: '',
+        splitCount: 1,
+        loanMeta: {
+          type: 'personal',
+          principal: personalLoanPrincipal,
+          rate: personalLoanRate,
+          tenureMonths: personalLoanTenure,
+          emisPaid: 12,
+          startDate: toIso(addMonths(now, -12)),
+        },
+        history: [
+          { id: 'h-pl-1', status: 'active', amount: personalLoanEmi, cycle: 'monthly', startDate: toIso(addMonths(now, -12)), endDate: null, paymentsCount: 12 },
+        ]
+      },
+      {
+        id: 'sub-spotify',
+        name: 'Spotify',
+        iconKey: 'spotify',
+        category: 'Music',
+        amount: 250,
+        cycle: 'monthly',
+        status: 'active',
+        lastBilled: toIso(addDays(now, -29)),
+        startDate: toIso(addDays(now, -210)),
+        website: 'https://open.spotify.com',
+        notes: 'Individual Premium Plan',
+        paymentMethod: 'UPI Autopay',
+        isTrial: false,
+        trialEndDate: '',
+        usageTag: 'Daily',
+        splitCount: 1,
+        history: [
+          { id: 'h-sp-1', status: 'active', amount: 250, cycle: 'monthly', startDate: toIso(addDays(now, -210)), endDate: null, paymentsCount: 7 },
+        ]
+      },
+      {
+        id: 'sub-icloud',
+        cardId: 'card-hdfc-visa',
+        name: 'Apple iCloud',
+        iconKey: 'icloud',
+        category: 'Cloud & Storage',
+        amount: 219,
+        cycle: 'monthly',
+        status: 'active',
+        lastBilled: toIso(addDays(now, -26)),
+        startDate: toIso(addDays(now, -180)),
+        website: 'https://www.icloud.com',
+        notes: '200 GB iCloud+ Family storage',
+        paymentMethod: 'Credit Card',
+        isTrial: false,
+        trialEndDate: '',
+        usageTag: 'Daily',
+        splitCount: 2,
+        history: [
+          { id: 'h-ic-1', status: 'active', amount: 219, cycle: 'monthly', startDate: toIso(addDays(now, -180)), endDate: null, paymentsCount: 6 },
+        ]
+      },
+      {
+        id: 'sub-youtube',
+        name: 'YouTube Premium',
+        iconKey: 'youtube',
+        category: 'Entertainment',
+        amount: 389,
+        cycle: 'monthly',
+        status: 'active',
+        lastBilled: toIso(addDays(now, -22)),
+        startDate: toIso(addDays(now, -480)),
+        website: 'https://youtube.com/premium',
+        notes: 'Family plan with YouTube Music',
+        paymentMethod: 'UPI Autopay',
+        isTrial: false,
+        trialEndDate: '',
+        usageTag: 'Daily',
+        splitCount: 3,
+        history: [
+          { id: 'h-yt-1', status: 'active', amount: 389, cycle: 'monthly', startDate: toIso(addDays(now, -52)), endDate: null, paymentsCount: 2 },
+          { id: 'h-yt-2', status: 'expired', amount: 1500, cycle: 'yearly', startDate: toIso(addDays(now, -480)), endDate: toIso(addDays(now, -115)), paymentsCount: 1 },
+        ]
+      },
+      {
+        id: 'sub-insurance',
+        name: 'Car Insurance',
+        iconKey: 'insurance',
+        category: 'Insurance',
+        amount: 22000,
+        cycle: 'yearly',
+        status: 'active',
+        lastBilled: toIso(addDays(now, -345)),
+        startDate: toIso(addDays(now, -710)),
+        website: '',
+        notes: 'Comprehensive zero-dep policy',
+        paymentMethod: 'Net Banking',
+        isTrial: false,
+        trialEndDate: '',
+        usageTag: 'Daily',
+        splitCount: 1,
+        history: [
+          { id: 'h-in-1', status: 'active', amount: 22000, cycle: 'yearly', startDate: toIso(addDays(now, -345)), endDate: null, paymentsCount: 1 },
+          { id: 'h-in-2', status: 'expired', amount: 20500, cycle: 'yearly', startDate: toIso(addDays(now, -710)), endDate: toIso(addDays(now, -345)), paymentsCount: 1 },
+        ]
+      },
+      {
+        id: 'sub-suzuki',
+        name: 'Suzuki Connect',
+        iconKey: 'suzuki',
+        category: 'Travel & Transit',
+        amount: 2200,
+        cycle: 'yearly',
+        status: 'active',
+        lastBilled: toIso(addDays(now, -337)),
+        startDate: toIso(addDays(now, -337)),
+        website: '',
+        notes: 'Connected car telematics subscription',
+        paymentMethod: 'UPI Autopay',
+        isTrial: false,
+        trialEndDate: '',
+        usageTag: 'Weekly',
+        splitCount: 1,
+        history: [
+          { id: 'h-sz-1', status: 'active', amount: 2200, cycle: 'yearly', startDate: toIso(addDays(now, -337)), endDate: null, paymentsCount: 1 },
+        ]
+      },
+      {
+        id: 'sub-airtel',
+        name: 'Airtel',
+        iconKey: 'airtel',
+        category: 'Utilities',
+        amount: 3600,
+        cycle: 'yearly',
+        status: 'active',
+        lastBilled: toIso(addDays(now, -298)),
+        startDate: toIso(addDays(now, -298)),
+        website: 'https://www.airtel.in',
+        notes: 'Annual prepaid recharge pack',
+        paymentMethod: 'UPI Autopay',
+        isTrial: false,
+        trialEndDate: '',
+        usageTag: 'Daily',
+        splitCount: 1,
+        history: [
+          { id: 'h-ar-1', status: 'active', amount: 3600, cycle: 'yearly', startDate: toIso(addDays(now, -298)), endDate: null, paymentsCount: 1 },
+        ]
+      },
+      {
+        id: 'sub-netflix',
+        cardId: 'card-icici-rupay',
+        name: 'Netflix',
+        iconKey: 'netflix',
+        category: 'Entertainment',
+        amount: 649,
+        cycle: 'monthly',
+        status: 'active',
+        lastBilled: toIso(addDays(now, -12)),
+        startDate: toIso(addDays(now, -190)),
+        website: 'https://www.netflix.com',
+        notes: 'Standard 1080p HD plan',
+        paymentMethod: 'Credit Card',
+        isTrial: false,
+        trialEndDate: '',
+        usageTag: 'Rarely Used',
+        splitCount: 2,
+        history: [
+          { id: 'h-nf-1', status: 'active', amount: 649, cycle: 'monthly', startDate: toIso(addDays(now, -190)), endDate: null, paymentsCount: 6 },
+        ]
+      },
+      {
+        id: 'sub-chatgpt',
+        cardId: 'card-amex-plat',
+        name: 'ChatGPT Plus',
+        iconKey: 'chatgpt',
+        category: 'AI & Productivity',
+        amount: 1950,
+        cycle: 'monthly',
+        status: 'active',
+        lastBilled: toIso(addDays(now, -8)),
+        startDate: toIso(addDays(now, -125)),
+        website: 'https://chatgpt.com',
+        notes: 'Work & coding assistant',
+        paymentMethod: 'Credit Card',
+        isTrial: true,
+        trialEndDate: toIso(addDays(now, 4)),
+        usageTag: 'Daily',
+        splitCount: 1,
+        history: [
+          { id: 'h-cg-1', status: 'active', amount: 1950, cycle: 'monthly', startDate: toIso(addDays(now, -125)), endDate: null, paymentsCount: 4 },
+        ]
+      },
+    ];
+  }
+
+  function defaultState() {
+    return {
+      profileName: 'Subscriber',
+      currency: 'INR',
+      theme: 'dark',
+      monthlyBudget: 50000,
+      privacyMask: false,
+      numberFormat: 'indian', // indian | intl
+      reminderDays: 3, // 1 | 3 | 7
+      cardAlertsEnabled: true,
+      dismissedCardAlerts: [],
+      defaultCycle: 'monthly',
+      defaultPaymentMethod: 'UPI Autopay',
+      accentColor: 'emerald',
+      cloudSync: true,
+      lastSyncedAt: new Date().toISOString(),
+      view: 'home', // home | calendar | loans | cards | settings | details
+      selectedSubId: null,
+      selectedCardId: 'card-hdfc-visa',
+      sortBy: 'upcoming', // upcoming | amount | name
+      statusFilter: 'active', // active | all | cancelled
+      selectedCategory: null,
+      calendarMonthOffset: 0,
+      selectedCalendarDay: null,
+      loanSubTab: 'overview', // overview | schedule | calculator
+      selectedLoanId: 'sub-homeloan',
+      amortView: 'yearly', // yearly | monthly
+      calc: {
+        type: 'home', // home | personal
+        principal: 3500000,
+        rate: 8.75,
+        tenureYears: 20,
+        prepay: 200000,
+        prepayMonth: 12,
+      },
+      cards: buildSeedCards(),
+      subscriptions: buildSeedSubscriptions(),
+    };
+  }
+
+  function loadState() {
+    try {
+      const raw = localStorage.getItem(STORAGE_KEY) || localStorage.getItem('subflow_tracker_v1');
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (parsed && Array.isArray(parsed.subscriptions)) {
+          const def = defaultState();
+          return {
+            ...def,
+            ...parsed,
+            calc: { ...def.calc, ...(parsed.calc || {}) },
+            cards: Array.isArray(parsed.cards) && parsed.cards.length ? parsed.cards : def.cards,
+            view: 'home',
+            selectedSubId: null,
+          };
+        }
+      }
+    } catch (_) {}
+    return defaultState();
+  }
+
+  let state = loadState();
+
+  function saveState() {
+    if (state.cloudSync) state.lastSyncedAt = new Date().toISOString();
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify({
+        profileName: state.profileName,
+        currency: state.currency,
+        theme: state.theme,
+        monthlyBudget: state.monthlyBudget,
+        privacyMask: state.privacyMask,
+        numberFormat: state.numberFormat,
+        reminderDays: state.reminderDays,
+        cardAlertsEnabled: state.cardAlertsEnabled,
+        dismissedCardAlerts: state.dismissedCardAlerts,
+        defaultCycle: state.defaultCycle,
+        defaultPaymentMethod: state.defaultPaymentMethod,
+        accentColor: state.accentColor,
+        cloudSync: state.cloudSync,
+        lastSyncedAt: state.lastSyncedAt,
+        cards: state.cards,
+        subscriptions: state.subscriptions,
+      }));
+    } catch (_) {}
+  }
+
+  function applyTheme() {
+    const html = document.documentElement;
+    if (state.theme === 'dark') html.classList.add('dark');
+    else html.classList.remove('dark');
+    const ac = ACCENTS[state.accentColor] || ACCENTS.emerald;
+    document.documentElement.style.setProperty('--accent', ac.hex);
+    document.documentElement.style.setProperty('--accent-soft', ac.soft);
+  }
+
+  function fmtMoney(amount, decimals = 2) {
+    const cur = CURRENCIES[state.currency] || CURRENCIES.INR;
+    if (state.privacyMask) return `${cur.symbol}••••`;
+    const num = Number(amount || 0);
+    const locale = (state.numberFormat === 'indian' && state.currency === 'INR') ? 'en-IN' : 'en-US';
+    const isWhole = Math.abs(num - Math.round(num)) < 0.005;
+    const d = (decimals === 'auto') ? (isWhole ? 0 : 2) : decimals;
+    return `${cur.symbol}${num.toLocaleString(locale, { minimumFractionDigits: d, maximumFractionDigits: d })}`;
+  }
+
+  function fmtCompact(amount) {
+    const cur = CURRENCIES[state.currency] || CURRENCIES.INR;
+    if (state.privacyMask) return `${cur.symbol}•••`;
+    const n = Number(amount || 0);
+    if (state.numberFormat === 'indian' && state.currency === 'INR') {
+      if (n >= 10000000) return `${cur.symbol}${(n / 10000000).toFixed(2)} Cr`;
+      if (n >= 100000) return `${cur.symbol}${(n / 100000).toFixed(2)} L`;
+      if (n >= 1000) return `${cur.symbol}${(n / 1000).toFixed(1)}k`;
+      return `${cur.symbol}${Math.round(n)}`;
+    }
+    if (n >= 1000000) return `${cur.symbol}${(n / 1000000).toFixed(2)}M`;
+    if (n >= 1000) return `${cur.symbol}${(n / 1000).toFixed(1)}k`;
+    return `${cur.symbol}${Math.round(n)}`;
+  }
+
+  function fmtMoneySplit(amount) {
+    const cur = CURRENCIES[state.currency] || CURRENCIES.INR;
+    if (state.privacyMask) return { symbol: cur.symbol, whole: '••••', dec: '••' };
+    const num = Number(amount || 0);
+    const locale = (state.numberFormat === 'indian' && state.currency === 'INR') ? 'en-IN' : 'en-US';
+    const parts = num.toFixed(2).split('.');
+    return { symbol: cur.symbol, whole: Number(parts[0]).toLocaleString(locale), dec: parts[1] };
+  }
+
+  function greeting() {
+    const h = new Date().getHours();
+    if (h < 12) return 'Good Morning';
+    if (h < 17) return 'Good Afternoon';
+    return 'Good Evening';
+  }
+
+  function renewLabel(sub) {
+    if (sub.status === 'cancelled') return 'Cancelled';
+    if (sub.isTrial && sub.trialEndDate) {
+      const td = Math.max(0, daysBetween(todayMidnight(), parseIso(sub.trialEndDate)));
+      if (td <= 7) return `Trial ends in ${td === 0 ? 'today' : `${td}d`}`;
+    }
+    const { next, daysLeft } = getNextRenewal(sub);
+    if (daysLeft === 0) return 'Renews today';
+    if (daysLeft === 1) return 'Renews tomorrow';
+    if (daysLeft <= 14) return `Renews in ${daysLeft} days`;
+    return `Renews on ${fmtShortDate(next)}`;
+  }
+
+  function timeAgo(iso) {
+    if (!iso) return 'Never';
+    const diffSec = Math.max(0, Math.round((Date.now() - new Date(iso).getTime()) / 1000));
+    if (diffSec < 10) return 'just now';
+    if (diffSec < 60) return 'a minute ago';
+    const mins = Math.floor(diffSec / 60);
+    if (mins < 60) return `${mins} min${mins === 1 ? '' : 's'} ago`;
+    return `${Math.floor(mins / 60)} hr ago`;
+  }
+
+  function toast(msg, type = 'success') {
+    const root = document.getElementById('toast-root');
+    const el = document.createElement('div');
+    el.className = `${type === 'error' ? 'bg-red-600 text-white' : 'bg-slate-900 dark:bg-white text-white dark:text-slate-900'} px-4 py-2 rounded-full text-xs font-semibold shadow-lg animate-fade-up pointer-events-auto`;
+    el.textContent = msg;
+    root.appendChild(el);
+    setTimeout(() => {
+      el.style.opacity = '0';
+      el.style.transition = 'opacity 0.25s';
+      setTimeout(() => el.remove(), 260);
+    }, 2400);
+  }
+
+  function computeMetrics() {
+    const active = state.subscriptions.filter(s => s.status === 'active');
+    const monthlyAvg = active.reduce((sum, s) => sum + getMonthlyCost(s), 0);
+    let dueIn30Total = 0, dueIn30Count = 0;
+    active.forEach(s => {
+      if (getNextRenewal(s).daysLeft <= 30) {
+        dueIn30Total += getShareAmount(s);
+        dueIn30Count++;
+      }
+    });
+    const catMap = {};
+    active.forEach(s => {
+      catMap[s.category] = (catMap[s.category] || 0) + getMonthlyCost(s);
+    });
+    const categories = Object.entries(catMap)
+      .map(([name, amount]) => ({
+        name, amount,
+        pct: monthlyAvg > 0 ? Math.round((amount / monthlyAvg) * 100) : 0,
+        meta: CATEGORIES[name] || CATEGORIES['Essentials'],
+      }))
+      .sort((a, b) => b.amount - a.amount);
+    return { activeCount: active.length, monthlyAvg, dueIn30Total, dueIn30Count, categories };
+  }
+
+  function getHistoryTotalSpent(sub) {
+    if (Array.isArray(sub.history) && sub.history.length > 0) {
+      return sub.history.reduce((sum, h) => sum + Number(h.amount || 0) * Math.max(1, Number(h.paymentsCount || 1)), 0);
+    }
+    return Number(sub.amount || 0);
+  }
+
+  function getCalendarEventsForMonth(year, month) {
+    const eventsByDay = {};
+    let totalCost = 0, paymentCount = 0;
+    const monthStart = new Date(year, month, 1);
+    const monthEnd = new Date(year, month + 1, 0);
+
+    state.subscriptions.filter(s => s.status === 'active').forEach(sub => {
+      let cursor = parseIso(sub.lastBilled);
+      let g = 0;
+      while (cursor > monthStart && g < 120) { stepCycleDate(cursor, sub.cycle, -1); g++; }
+      g = 0;
+      while (cursor <= monthEnd && g < 120) {
+        if (cursor >= monthStart && cursor <= monthEnd) {
+          const day = cursor.getDate();
+          if (!eventsByDay[day]) eventsByDay[day] = [];
+          eventsByDay[day].push(sub);
+          totalCost += getShareAmount(sub);
+          paymentCount++;
+        }
+        stepCycleDate(cursor, sub.cycle, 1);
+        g++;
+      }
+    });
+    return { eventsByDay, totalCost, paymentCount };
+  }
+
+  function downloadFile(content, filename, mime) {
+    const blob = new Blob([content], { type: mime });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    URL.revokeObjectURL(url);
+  }
+
+  function exportCsv() {
+    const header = ['Name', 'Category', 'Status', 'Total Amount', 'Your Share', 'Split Count', 'Cycle', 'Payment Method', 'Usage Tag', 'Is Trial', 'Last Billed', 'Next Renewal', 'Website', 'Notes'];
+    const esc = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
+    const rows = state.subscriptions.map(s => [
+      s.name, s.category, s.status, s.amount, getShareAmount(s).toFixed(2), s.splitCount || 1,
+      cycleInfo(s.cycle).label, s.paymentMethod || '', s.usageTag || '', s.isTrial ? 'Yes' : 'No',
+      s.lastBilled, toIso(getNextRenewal(s).next), s.website || '', s.notes || ''
+    ].map(esc).join(','));
+    downloadFile([header.map(esc).join(','), ...rows].join('\n'), `subflow-ledger-${toIso(todayMidnight())}.csv`, 'text/csv;charset=utf-8;');
+    toast('CSV ledger exported');
+  }
+
+  function getCardDueInfo(card) {
+    const now = todayMidnight();
+    const dueDay = Math.min(31, Math.max(1, Number(card.dueDay || 1)));
+    const daysInCurMonth = new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate();
+    let dueDate = new Date(now.getFullYear(), now.getMonth(), Math.min(dueDay, daysInCurMonth));
+    if (dueDate < now) {
+      const nextMonthDays = new Date(now.getFullYear(), now.getMonth() + 2, 0).getDate();
+      dueDate = new Date(now.getFullYear(), now.getMonth() + 1, Math.min(dueDay, nextMonthDays));
+    }
+    const daysLeft = Math.max(0, daysBetween(now, dueDate));
+    return { dueDate, daysLeft, dueKey: `${card.id}-${toIso(dueDate)}` };
+  }
+
+  function getCardAlerts(includeDismissed = false) {
+    const cards = Array.isArray(state.cards) ? state.cards : [];
+    const dismissed = Array.isArray(state.dismissedCardAlerts) ? state.dismissedCardAlerts : [];
+    return cards
+      .filter(c => Number(c.outstanding || 0) > 0)
+      .map(c => ({ card: c, ...getCardDueInfo(c) }))
+      .filter(x => x.daysLeft <= 1 && (includeDismissed || !dismissed.includes(x.dueKey)))
+      .sort((a, b) => a.daysLeft - b.daysLeft);
+  }
+
+  function triggerBrowserNotification(title, body) {
+    try {
+      if (typeof Notification !== 'undefined' && Notification.permission === 'granted') {
+        new Notification(title, { body });
+        return true;
+      }
+    } catch (_) {}
+    return false;
+  }
+
+  function requestNotificationPermissionAndTest(sampleTitle, sampleBody) {
+    try {
+      if (typeof Notification !== 'undefined' && Notification.permission === 'default') {
+        Notification.requestPermission().then((perm) => {
+          if (perm === 'granted') {
+            triggerBrowserNotification(sampleTitle, sampleBody);
+            toast('Browser alerts enabled');
+          } else {
+            toast('Using in-app bell alerts');
+          }
+        }).catch(() => toast('Using in-app bell alerts'));
+        return;
+      }
+      if (triggerBrowserNotification(sampleTitle, sampleBody)) {
+        toast('Notification sent');
+        return;
+      }
+    } catch (_) {}
+    toast(sampleBody);
+  }
+
+  function openNotificationsModal() {
+    const allUrgent = getCardAlerts(true);
+    const upcomingCards = (state.cards || [])
+      .filter(c => Number(c.outstanding || 0) > 0)
+      .map(c => ({ card: c, ...getCardDueInfo(c) }))
+      .sort((a, b) => a.daysLeft - b.daysLeft);
+    const dismissed = Array.isArray(state.dismissedCardAlerts) ? state.dismissedCardAlerts : [];
+
+    openModal(`
+      <div class="bg-white dark:bg-surface-900 rounded-t-3xl sm:rounded-3xl border border-slate-200 dark:border-white/10 shadow-2xl overflow-hidden max-h-[85vh] flex flex-col">
+        <div class="px-5 py-4 border-b border-slate-200/70 dark:border-white/5 flex items-center justify-between gap-2">
+          <div>
+            <h2 class="text-base font-bold flex items-center gap-2"><i data-lucide="bell" class="w-4 h-4 text-amber-500"></i>Credit Card Due Alerts</h2>
+            <p class="text-[11px] text-slate-500">Triggers automatically when 1 day or less remains</p>
+          </div>
+          <button id="notif-close" class="w-8 h-8 rounded-full bg-slate-100 dark:bg-surface-800 flex items-center justify-center text-slate-500"><i data-lucide="x" class="w-4 h-4"></i></button>
+        </div>
+        <div class="p-5 overflow-y-auto space-y-3 flex-1">
+          ${allUrgent.length ? `
+            <div class="space-y-2.5">
+              ${allUrgent.map(({ card, dueDate, daysLeft, dueKey }) => {
+                const net = CARD_NETWORKS[card.network] || CARD_NETWORKS.visa;
+                const isDismissed = dismissed.includes(dueKey);
+                return `
+                  <div class="p-3.5 rounded-2xl border ${daysLeft === 0 ? 'bg-red-500/10 border-red-500/30' : 'bg-amber-500/10 border-amber-500/30'} ${isDismissed ? 'opacity-65' : ''}">
+                    <div class="flex items-start justify-between gap-2">
+                      <div class="flex items-center gap-2.5 min-w-0">
+                        ${net.miniIcon}
+                        <div class="min-w-0">
+                          <div class="text-sm font-bold truncate">${card.bank} •••• ${card.last4}</div>
+                          <div class="text-xs font-semibold ${daysLeft === 0 ? 'text-red-500' : 'text-amber-600 dark:text-amber-400'}">
+                            ${daysLeft === 0 ? 'Due TODAY' : 'Due TOMORROW (1 day left)'} • ${fmtShortDate(dueDate)}
+                          </div>
+                        </div>
+                      </div>
+                      <div class="text-right shrink-0">
+                        <div class="text-sm font-extrabold">${fmtMoney(card.outstanding, 0)}</div>
+                        <div class="text-[10px] text-slate-500">Outstanding</div>
+                      </div>
+                    </div>
+                    <div class="mt-3 flex items-center gap-2">
+                      <button data-notif-pay="${card.id}" class="flex-1 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-white text-xs font-bold transition">Mark Bill Paid</button>
+                      ${!isDismissed ? `<button data-notif-dismiss="${dueKey}" class="px-3 py-2 rounded-xl bg-slate-200/80 dark:bg-surface-800 text-xs font-semibold">Dismiss</button>` : `<span class="text-[11px] text-slate-500 px-2">Dismissed</span>`}
+                    </div>
+                  </div>`;
+              }).join('')}
+            </div>
+          ` : `
+            <div class="p-5 rounded-2xl bg-slate-50 dark:bg-surface-850 text-center">
+              <p class="text-sm font-semibold text-emerald-600 dark:text-emerald-400">No credit card bills due within 1 day.</p>
+              <p class="text-xs text-slate-500 mt-1">You'll see alerts here and on the bell icon when a due date is 1 day away.</p>
+            </div>
+          `}
+
+          ${upcomingCards.filter(x => x.daysLeft > 1).length ? `
+            <div class="pt-2 border-t border-slate-200/70 dark:border-white/5">
+              <div class="text-xs font-bold text-slate-500 mb-2">Upcoming Card Bills</div>
+              <div class="space-y-2">
+                ${upcomingCards.filter(x => x.daysLeft > 1).map(({ card, dueDate, daysLeft }) => {
+                  const net = CARD_NETWORKS[card.network] || CARD_NETWORKS.visa;
+                  return `
+                    <div class="flex items-center justify-between p-2.5 rounded-xl bg-slate-50 dark:bg-surface-850">
+                      <span class="flex items-center gap-2.5 min-w-0">
+                        ${net.miniIcon}
+                        <span class="min-w-0">
+                          <span class="block text-xs font-bold truncate">${card.bank} •••• ${card.last4}</span>
+                          <span class="block text-[11px] text-slate-500">Due in ${daysLeft} days (${fmtMonthShort(dueDate)})</span>
+                        </span>
+                      </span>
+                      <span class="text-xs font-bold shrink-0">${fmtMoney(card.outstanding, 0)}</span>
+                    </div>`;
+                }).join('')}
+              </div>
+            </div>
+          ` : ''}
+
+          <div class="pt-3 border-t border-slate-200/70 dark:border-white/5 flex flex-wrap gap-2">
+            <button id="notif-test-btn" class="flex-1 py-2.5 rounded-xl bg-amber-500/15 text-amber-600 dark:text-amber-400 text-xs font-bold hover:bg-amber-500/25 transition">Test 1-Day Alert</button>
+            <button id="notif-ics-btn" class="flex-1 py-2.5 rounded-xl bg-blue-500/15 text-blue-600 dark:text-blue-400 text-xs font-bold hover:bg-blue-500/25 transition">Export .ics Alerts</button>
+          </div>
+        </div>
+      </div>
+    `, {
+      isSheet: true,
+      onMount(c) {
+        c.querySelector('#notif-close').addEventListener('click', closeModal);
+        c.querySelectorAll('[data-notif-pay]').forEach(btn => {
+          btn.addEventListener('click', () => {
+            const cd = state.cards.find(x => x.id === btn.dataset.notifPay);
+            if (!cd) return;
+            cd.outstanding = 0;
+            saveState();
+            closeModal();
+            render();
+            toast(`Marked ${cd.bank} bill as paid`);
+          });
+        });
+        c.querySelectorAll('[data-notif-dismiss]').forEach(btn => {
+          btn.addEventListener('click', () => {
+            if (!Array.isArray(state.dismissedCardAlerts)) state.dismissedCardAlerts = [];
+            if (!state.dismissedCardAlerts.includes(btn.dataset.notifDismiss)) {
+              state.dismissedCardAlerts.push(btn.dataset.notifDismiss);
+            }
+            saveState();
+            closeModal();
+            render();
+            toast('Alert dismissed');
+          });
+        });
+        c.querySelector('#notif-test-btn').addEventListener('click', () => {
+          const sample = (state.cards && state.cards[0]) || { bank: 'Credit Card', last4: '4821', outstanding: 0 };
+          requestNotificationPermissionAndTest(
+            'Credit Card Due Tomorrow',
+            `${sample.bank} (•••• ${sample.last4}) bill of ${fmtMoney(sample.outstanding, 0)} is due in 1 day!`
+          );
+        });
+        c.querySelector('#notif-ics-btn').addEventListener('click', exportIcs);
+      }
+    });
+  }
+
+  function exportIcs() {
+    const dtStamp = new Date().toISOString().replace(/[-:]/g, '').split('.')[0] + 'Z';
+    const fmtIcsDate = (d) => `${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, '0')}${String(d.getDate()).padStart(2, '0')}`;
+    const events = [];
+    state.subscriptions.filter(s => s.status === 'active').forEach(s => {
+      const { next } = getNextRenewal(s);
+      const end = addDays(next, 1);
+      events.push([
+        'BEGIN:VEVENT',
+        `UID:${s.id}-${fmtIcsDate(next)}@subflow`,
+        `DTSTAMP:${dtStamp}`,
+        `DTSTART;VALUE=DATE:${fmtIcsDate(next)}`,
+        `DTEND;VALUE=DATE:${fmtIcsDate(end)}`,
+        `SUMMARY:${s.name} Due (${fmtMoney(getShareAmount(s), 'auto')})`,
+        `DESCRIPTION:Category: ${s.category} | Payment: ${s.paymentMethod || 'Manual'} | Cycle: ${cycleInfo(s.cycle).label}`,
+        'BEGIN:VALARM',
+        `TRIGGER:-P${Number(state.reminderDays || 3)}D`,
+        'ACTION:DISPLAY',
+        `DESCRIPTION:${s.name} due in ${Number(state.reminderDays || 3)} days`,
+        'END:VALARM',
+        'END:VEVENT'
+      ].join('\r\n'));
+    });
+    (state.cards || []).filter(c => Number(c.outstanding || 0) > 0).forEach(cd => {
+      const { dueDate } = getCardDueInfo(cd);
+      const end = addDays(dueDate, 1);
+      events.push([
+        'BEGIN:VEVENT',
+        `UID:${cd.id}-${fmtIcsDate(dueDate)}@subflow`,
+        `DTSTAMP:${dtStamp}`,
+        `DTSTART;VALUE=DATE:${fmtIcsDate(dueDate)}`,
+        `DTEND;VALUE=DATE:${fmtIcsDate(end)}`,
+        `SUMMARY:${cd.bank} Card Bill Due (${fmtMoney(cd.outstanding, 0)})`,
+        `DESCRIPTION:Credit card •••• ${cd.last4} bill due date.`,
+        'BEGIN:VALARM',
+        'TRIGGER:-P1D',
+        'ACTION:DISPLAY',
+        `DESCRIPTION:${cd.bank} (•••• ${cd.last4}) bill due tomorrow!`,
+        'END:VALARM',
+        'END:VEVENT'
+      ].join('\r\n'));
+    });
+    const ics = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//SubFlow//Tracker//EN', 'CALSCALE:GREGORIAN', ...events, 'END:VCALENDAR'].join('\r\n');
+    downloadFile(ics, `subflow-reminders-${toIso(todayMidnight())}.ics`, 'text/calendar;charset=utf-8;');
+    toast('Calendar reminders (.ics) exported');
+  }
+
+  function markAsPaid(subId) {
+    const sub = state.subscriptions.find(s => s.id === subId);
+    if (!sub) return;
+    const paidDate = toIso(todayMidnight());
+    sub.lastBilled = paidDate;
+    if (!Array.isArray(sub.history)) sub.history = [];
+    const activeEntry = sub.history.find(h => h.status === 'active');
+    if (activeEntry) {
+      activeEntry.paymentsCount = Number(activeEntry.paymentsCount || 0) + 1;
+      activeEntry.amount = sub.amount;
+    } else {
+      sub.history.unshift({ id: `h-${Date.now()}`, status: 'active', amount: sub.amount, cycle: sub.cycle, startDate: paidDate, endDate: null, paymentsCount: 1 });
+    }
+    if (sub.category === 'Loan' && sub.loanMeta && sub.loanMeta.emisPaid < sub.loanMeta.tenureMonths) {
+      sub.loanMeta.emisPaid = Number(sub.loanMeta.emisPaid || 0) + 1;
+    }
+    saveState();
+    render();
+    toast(`Marked ${sub.name} as paid`);
+  }
+
+  // Modals
+  function openModal(html, { isSheet = true, onMount } = {}) {
+    const root = document.getElementById('modal-root');
+    const container = document.getElementById('modal-container');
+    container.innerHTML = `<div class="pointer-events-auto w-full sm:max-w-lg ${isSheet ? 'animate-sheet-in' : 'animate-fade-up'}">${html}</div>`;
+    root.classList.remove('hidden');
+    document.body.style.overflow = 'hidden';
+    if (window.lucide) lucide.createIcons();
+    if (onMount) onMount(container);
+  }
+  function closeModal() {
+    document.getElementById('modal-root').classList.add('hidden');
+    document.getElementById('modal-container').innerHTML = '';
+    document.body.style.overflow = '';
+  }
+  document.getElementById('modal-backdrop').addEventListener('click', closeModal);
+
+  function confirmDialog({ title, message, confirmLabel = 'Delete', danger = true, onConfirm }) {
+    openModal(`
+      <div class="bg-white dark:bg-surface-900 rounded-t-3xl sm:rounded-3xl p-6 border border-slate-200 dark:border-white/10 shadow-2xl">
+        <h3 class="text-lg font-bold">${title}</h3>
+        <p class="mt-2 text-sm text-slate-600 dark:text-slate-400">${message}</p>
+        <div class="mt-6 flex items-center gap-3">
+          <button id="confirm-cancel" class="flex-1 py-2.5 px-4 rounded-xl text-sm font-semibold bg-slate-100 dark:bg-surface-800 text-slate-700 dark:text-slate-200">Cancel</button>
+          <button id="confirm-ok" class="flex-1 py-2.5 px-4 rounded-xl text-sm font-semibold ${danger ? 'bg-red-600 hover:bg-red-500 text-white' : 'bg-emerald-500 hover:bg-emerald-400 text-white'}">${confirmLabel}</button>
+        </div>
+      </div>
+    `, {
+      isSheet: false,
+      onMount(c) {
+        c.querySelector('#confirm-cancel').addEventListener('click', closeModal);
+        c.querySelector('#confirm-ok').addEventListener('click', () => { closeModal(); onConfirm(); });
+      }
+    });
+  }
+
+  function openAddCatalogModal() {
+    let searchQuery = '';
+    let activeCat = 'All';
+    const filterCats = ['All', 'Loan', 'Entertainment', 'Music', 'Insurance', 'Utilities', 'Cloud & Storage', 'AI & Productivity', 'Travel & Transit', 'Health & Fitness'];
+
+    function renderCatalog(container) {
+      const q = searchQuery.trim().toLowerCase();
+      const match = (item) => (activeCat === 'All' || item.category === activeCat) && (!q || item.name.toLowerCase().includes(q) || item.category.toLowerCase().includes(q));
+      const essentials = CATALOG_ESSENTIALS.filter(match);
+      const popular = CATALOG_POPULAR.filter(match);
+
+      const gridCard = (item, idx, listName) => `
+        <button data-catalog-list="${listName}" data-catalog-idx="${idx}"
+          class="catalog-item flex flex-col items-center justify-center gap-2 p-3.5 rounded-2xl bg-slate-100/90 dark:bg-surface-850 hover:bg-slate-200/80 dark:hover:bg-surface-800 border border-slate-200/60 dark:border-white/5 transition active:scale-[0.97]">
+          <div class="w-10 h-10 flex items-center justify-center">${brandIconSvg(item.iconKey, 30)}</div>
+          <span class="text-[12px] font-medium text-slate-800 dark:text-slate-100 text-center leading-tight">${item.name}</span>
+        </button>`;
+
+      container.innerHTML = `
+        <div class="bg-white dark:bg-surface-900 rounded-t-3xl sm:rounded-3xl border border-slate-200 dark:border-white/10 shadow-2xl flex flex-col max-h-[88vh] overflow-hidden">
+          <div class="px-4 pt-4 pb-3 border-b border-slate-200/70 dark:border-white/5 flex items-center justify-between gap-3">
+            <div class="flex items-center gap-2.5">
+              <button id="cat-close" class="w-9 h-9 rounded-full flex items-center justify-center bg-slate-100 dark:bg-surface-800 text-slate-700 dark:text-slate-200"><i data-lucide="arrow-left" class="w-4 h-4"></i></button>
+              <h2 class="text-lg font-bold">Add New</h2>
+            </div>
+            <button id="cat-custom" class="text-xs font-semibold px-3 py-1.5 rounded-full bg-emerald-500/15 text-emerald-600 dark:text-emerald-400">+ Custom</button>
+          </div>
+          <div class="px-4 pt-3 pb-2 space-y-2.5">
+            <div class="relative">
+              <i data-lucide="search" class="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400"></i>
+              <input id="cat-search" type="text" value="${searchQuery.replace(/"/g, '&quot;')}" placeholder="Search subscriptions, loans or essentials..."
+                class="w-full pl-10 pr-4 py-2.5 rounded-xl bg-slate-100 dark:bg-surface-850 border border-slate-200/70 dark:border-white/5 text-sm outline-none focus:ring-2 focus:ring-emerald-500/40" />
+            </div>
+            <div class="flex items-center gap-2 overflow-x-auto no-scrollbar pb-1">
+              ${filterCats.map(c => {
+                const isActive = activeCat === c;
+                const meta = CATEGORIES[c];
+                return `<button data-cat-chip="${c}" class="cat-chip shrink-0 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-medium border transition ${
+                  isActive ? 'bg-emerald-500 text-white border-emerald-500' : 'bg-slate-100 dark:bg-surface-850 text-slate-700 dark:text-slate-200 border-slate-200/70 dark:border-white/10'
+                }">
+                  ${meta ? `<i data-lucide="${meta.icon}" class="w-3.5 h-3.5 shrink-0" style="color:${isActive ? '#fff' : meta.color}"></i>` : `<i data-lucide="layout-grid" class="w-3.5 h-3.5 shrink-0"></i>`}
+                  ${c}
+                </button>`;
+              }).join('')}
+            </div>
+          </div>
+          <div class="flex-1 overflow-y-auto px-4 pb-6 pt-2 space-y-5">
+            ${essentials.length ? `<div><h3 class="text-sm font-bold mb-2.5">Essentials &amp; Loans</h3><div class="grid grid-cols-3 gap-2.5">${essentials.map((item, i) => gridCard(item, i, 'essentials')).join('')}</div></div>` : ''}
+            ${popular.length ? `<div><h3 class="text-sm font-bold mb-2.5">Popular</h3><div class="grid grid-cols-3 gap-2.5">${popular.map((item, i) => gridCard(item, i, 'popular')).join('')}</div></div>` : ''}
+            ${!essentials.length && !popular.length ? `<div class="text-center py-10"><p class="text-sm text-slate-500">No matching templates.</p><button id="cat-create-from-search" class="mt-3 px-4 py-2 rounded-xl bg-emerald-500 text-white text-xs font-semibold">Create "${searchQuery}"</button></div>` : ''}
+          </div>
+        </div>`;
+
+      if (window.lucide) lucide.createIcons();
+      container.querySelector('#cat-close').addEventListener('click', closeModal);
+      container.querySelector('#cat-custom').addEventListener('click', () => openSubscriptionFormModal(null));
+      container.querySelector('#cat-search').addEventListener('input', (e) => {
+        searchQuery = e.target.value;
+        renderCatalog(container);
+        const inp = container.querySelector('#cat-search');
+        inp.focus();
+        inp.setSelectionRange(searchQuery.length, searchQuery.length);
+      });
+      container.querySelectorAll('.cat-chip').forEach(btn => btn.addEventListener('click', () => { activeCat = btn.dataset.catChip; renderCatalog(container); }));
+      container.querySelectorAll('.catalog-item').forEach(btn => btn.addEventListener('click', () => {
+        const list = btn.dataset.catalogList === 'essentials' ? essentials : popular;
+        openSubscriptionFormModal(null, list[Number(btn.dataset.catalogIdx)]);
+      }));
+      const cr = container.querySelector('#cat-create-from-search');
+      if (cr) cr.addEventListener('click', () => openSubscriptionFormModal(null, { name: searchQuery, iconKey: 'generic', category: 'Essentials', amount: 0, cycle: 'monthly' }));
+    }
+
+    openModal('<div id="catalog-inner"></div>', { isSheet: true, onMount(c) { renderCatalog(c.querySelector('#catalog-inner')); } });
+  }
+
+  function openSubscriptionFormModal(existing = null, preset = null) {
+    const isEdit = Boolean(existing);
+    const data = existing || preset || {
+      name: '', iconKey: 'generic', category: 'Entertainment', amount: '', cycle: state.defaultCycle || 'monthly',
+      lastBilled: toIso(todayMidnight()), website: '', notes: '', paymentMethod: state.defaultPaymentMethod || 'UPI Autopay',
+      cardId: '', isTrial: false, trialEndDate: '', usageTag: '', splitCount: 1,
+    };
+    const curSym = (CURRENCIES[state.currency] || CURRENCIES.INR).symbol;
+    const catOptions = Object.keys(CATEGORIES);
+
+    openModal(`
+      <div class="bg-white dark:bg-surface-900 rounded-t-3xl sm:rounded-3xl border border-slate-200 dark:border-white/10 shadow-2xl overflow-hidden max-h-[92vh] flex flex-col">
+        <div class="px-5 py-4 border-b border-slate-200/70 dark:border-white/5 flex items-center justify-between">
+          <div class="flex items-center gap-3">
+            <div class="w-9 h-9 rounded-xl bg-slate-100 dark:bg-surface-800 flex items-center justify-center">${brandIconSvg(data.iconKey || 'generic', 24)}</div>
+            <h2 class="text-base font-bold">${isEdit ? 'Edit Item' : 'New Subscription / Loan'}</h2>
+          </div>
+          <button id="form-close" class="w-8 h-8 rounded-full bg-slate-100 dark:bg-surface-800 flex items-center justify-center text-slate-500"><i data-lucide="x" class="w-4 h-4"></i></button>
+        </div>
+        <form id="sub-form" class="p-5 overflow-y-auto space-y-3.5">
+          <div>
+            <label class="block text-xs font-semibold text-slate-500 mb-1">Name</label>
+            <input required name="name" value="${(data.name || '').replace(/"/g, '&quot;')}" placeholder="e.g., Netflix, Home Loan, Gym"
+              class="w-full px-3.5 py-2.5 rounded-xl bg-slate-100 dark:bg-surface-850 border border-slate-200 dark:border-white/10 text-sm outline-none focus:ring-2 focus:ring-emerald-500/40" />
+          </div>
+          <div class="grid grid-cols-2 gap-3">
+            <div>
+              <label class="block text-xs font-semibold text-slate-500 mb-1">Amount / EMI (${curSym})</label>
+              <input required type="number" step="0.01" min="0" name="amount" value="${data.amount !== undefined ? data.amount : ''}"
+                class="w-full px-3.5 py-2.5 rounded-xl bg-slate-100 dark:bg-surface-850 border border-slate-200 dark:border-white/10 text-sm outline-none focus:ring-2 focus:ring-emerald-500/40" />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-500 mb-1">Billing Cycle</label>
+              <select name="cycle" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-100 dark:bg-surface-850 border border-slate-200 dark:border-white/10 text-sm">
+                ${CYCLES.map(c => `<option value="${c.value}" ${data.cycle === c.value ? 'selected' : ''}>${c.label}</option>`).join('')}
+              </select>
+            </div>
+          </div>
+          <div class="grid grid-cols-2 gap-3">
+            <div>
+              <label class="block text-xs font-semibold text-slate-500 mb-1">Category</label>
+              <select id="form-cat" name="category" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-100 dark:bg-surface-850 border border-slate-200 dark:border-white/10 text-sm">
+                ${catOptions.map(c => `<option value="${c}" ${data.category === c ? 'selected' : ''}>${c}</option>`).join('')}
+              </select>
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-500 mb-1">Last Billed Date</label>
+              <input required type="date" name="lastBilled" value="${data.lastBilled || toIso(todayMidnight())}"
+                class="w-full px-3.5 py-2.5 rounded-xl bg-slate-100 dark:bg-surface-850 border border-slate-200 dark:border-white/10 text-sm" />
+            </div>
+          </div>
+          <div class="grid grid-cols-3 gap-2.5">
+            <div>
+              <label class="block text-xs font-semibold text-slate-500 mb-1">Payment</label>
+              <select id="form-pm" name="paymentMethod" class="w-full px-2.5 py-2 rounded-xl bg-slate-100 dark:bg-surface-850 border border-slate-200 dark:border-white/10 text-xs">
+                ${PAYMENT_METHODS.map(m => `<option value="${m}" ${(data.paymentMethod || state.defaultPaymentMethod || 'UPI Autopay') === m ? 'selected' : ''}>${m}</option>`).join('')}
+              </select>
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-500 mb-1">Split Ways</label>
+              <input type="number" min="1" max="20" name="splitCount" value="${data.splitCount || 1}"
+                class="w-full px-2.5 py-2 rounded-xl bg-slate-100 dark:bg-surface-850 border border-slate-200 dark:border-white/10 text-xs" />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-500 mb-1">Usage Tag</label>
+              <select name="usageTag" class="w-full px-2.5 py-2 rounded-xl bg-slate-100 dark:bg-surface-850 border border-slate-200 dark:border-white/10 text-xs">
+                ${USAGE_TAGS.map(u => `<option value="${u}" ${(data.usageTag || '') === u ? 'selected' : ''}>${u || 'None'}</option>`).join('')}
+              </select>
+            </div>
+          </div>
+
+          <!-- Optional Linked Credit Card -->
+          <div id="form-card-wrap" class="${(data.paymentMethod || '') === 'Credit Card' ? '' : 'hidden'}">
+            <label class="block text-xs font-semibold text-slate-500 mb-1">Billed to Credit Card</label>
+            <select name="cardId" class="w-full px-3 py-2 rounded-xl bg-slate-100 dark:bg-surface-850 border border-slate-200 dark:border-white/10 text-xs">
+              <option value="">None / Unassigned</option>
+              ${(state.cards || []).map(cd => `<option value="${cd.id}" ${data.cardId === cd.id ? 'selected' : ''}>${cd.bank} (${(CARD_NETWORKS[cd.network] || CARD_NETWORKS.visa).label} •••• ${cd.last4})</option>`).join('')}
+            </select>
+          </div>
+
+          <!-- Optional Free Trial -->
+          <div class="p-3 rounded-2xl bg-slate-100/70 dark:bg-surface-850/70 border border-slate-200/60 dark:border-white/5 flex items-center justify-between gap-3">
+            <label class="flex items-center gap-2 text-xs font-semibold cursor-pointer">
+              <input id="form-trial-chk" type="checkbox" name="isTrial" ${data.isTrial ? 'checked' : ''} class="rounded" />
+              Free Trial Active
+            </label>
+            <input id="form-trial-date" type="date" name="trialEndDate" value="${data.trialEndDate || toIso(addDays(todayMidnight(), 7))}"
+              class="px-2.5 py-1.5 rounded-lg bg-white dark:bg-surface-800 border border-slate-200 dark:border-white/10 text-xs ${data.isTrial ? '' : 'opacity-40 pointer-events-none'}" />
+          </div>
+
+          <!-- Conditional Loan Details -->
+          <div id="loan-fields" class="p-3.5 rounded-2xl bg-amber-500/10 border border-amber-500/25 space-y-2.5 ${data.category === 'Loan' ? '' : 'hidden'}">
+            <div class="text-xs font-bold text-amber-600 dark:text-amber-400">Loan Amortization Details</div>
+            <div class="grid grid-cols-2 gap-2.5">
+              <div>
+                <label class="block text-[11px] font-medium text-slate-500 dark:text-slate-300 mb-0.5">Principal (${curSym})</label>
+                <input type="number" name="loanPrincipal" value="${data.loanMeta?.principal || 500000}" class="w-full px-2.5 py-1.5 rounded-lg bg-white dark:bg-surface-800 border border-slate-200 dark:border-white/10 text-xs" />
+              </div>
+              <div>
+                <label class="block text-[11px] font-medium text-slate-500 dark:text-slate-300 mb-0.5">Interest Rate (% p.a.)</label>
+                <input type="number" step="0.05" name="loanRate" value="${data.loanMeta?.rate || 9.0}" class="w-full px-2.5 py-1.5 rounded-lg bg-white dark:bg-surface-800 border border-slate-200 dark:border-white/10 text-xs" />
+              </div>
+              <div>
+                <label class="block text-[11px] font-medium text-slate-500 dark:text-slate-300 mb-0.5">Tenure (Months)</label>
+                <input type="number" name="loanTenure" value="${data.loanMeta?.tenureMonths || 60}" class="w-full px-2.5 py-1.5 rounded-lg bg-white dark:bg-surface-800 border border-slate-200 dark:border-white/10 text-xs" />
+              </div>
+              <div>
+                <label class="block text-[11px] font-medium text-slate-500 dark:text-slate-300 mb-0.5">EMIs Paid So Far</label>
+                <input type="number" name="loanEmisPaid" value="${data.loanMeta?.emisPaid ?? 0}" class="w-full px-2.5 py-1.5 rounded-lg bg-white dark:bg-surface-800 border border-slate-200 dark:border-white/10 text-xs" />
+              </div>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-2 gap-3">
+            <div>
+              <label class="block text-xs font-semibold text-slate-500 mb-1">Website</label>
+              <input type="url" name="website" value="${(data.website || '').replace(/"/g, '&quot;')}" placeholder="https://..."
+                class="w-full px-3 py-2 rounded-xl bg-slate-100 dark:bg-surface-850 border border-slate-200 dark:border-white/10 text-xs" />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-500 mb-1">Notes</label>
+              <input type="text" name="notes" value="${(data.notes || '').replace(/"/g, '&quot;')}" placeholder="Plan or policy no."
+                class="w-full px-3 py-2 rounded-xl bg-slate-100 dark:bg-surface-850 border border-slate-200 dark:border-white/10 text-xs" />
+            </div>
+          </div>
+
+          <div class="pt-2 flex gap-3">
+            <button type="button" id="form-cancel" class="flex-1 py-3 rounded-xl bg-slate-100 dark:bg-surface-800 text-sm font-semibold">Cancel</button>
+            <button type="submit" class="flex-1 py-3 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-white text-sm font-semibold">${isEdit ? 'Save Changes' : 'Add Item'}</button>
+          </div>
+        </form>
+      </div>
+    `, {
+      isSheet: true,
+      onMount(c) {
+        c.querySelector('#form-close').addEventListener('click', closeModal);
+        c.querySelector('#form-cancel').addEventListener('click', closeModal);
+        const catSel = c.querySelector('#form-cat');
+        const loanBox = c.querySelector('#loan-fields');
+        catSel.addEventListener('change', () => loanBox.classList.toggle('hidden', catSel.value !== 'Loan'));
+        const pmSel = c.querySelector('#form-pm');
+        const cardWrap = c.querySelector('#form-card-wrap');
+        if (pmSel && cardWrap) pmSel.addEventListener('change', () => cardWrap.classList.toggle('hidden', pmSel.value !== 'Credit Card'));
+        const trialChk = c.querySelector('#form-trial-chk');
+        const trialDate = c.querySelector('#form-trial-date');
+        trialChk.addEventListener('change', () => {
+          trialDate.classList.toggle('opacity-40', !trialChk.checked);
+          trialDate.classList.toggle('pointer-events-none', !trialChk.checked);
+        });
+
+        c.querySelector('#sub-form').addEventListener('submit', (e) => {
+          e.preventDefault();
+          const fd = new FormData(e.target);
+          const category = String(fd.get('category'));
+          const payload = {
+            name: String(fd.get('name')).trim(),
+            amount: Math.max(0, Number(fd.get('amount') || 0)),
+            cycle: String(fd.get('cycle')),
+            category,
+            lastBilled: String(fd.get('lastBilled')),
+            paymentMethod: String(fd.get('paymentMethod') || 'UPI Autopay'),
+            cardId: String(fd.get('paymentMethod')) === 'Credit Card' ? String(fd.get('cardId') || '') : '',
+            splitCount: Math.max(1, Number(fd.get('splitCount') || 1)),
+            usageTag: String(fd.get('usageTag') || ''),
+            isTrial: Boolean(trialChk.checked),
+            trialEndDate: trialChk.checked ? String(fd.get('trialEndDate') || '') : '',
+            website: String(fd.get('website') || '').trim(),
+            notes: String(fd.get('notes') || '').trim(),
+          };
+          if (category === 'Loan') {
+            payload.loanMeta = {
+              type: payload.name.toLowerCase().includes('home') ? 'home' : 'personal',
+              principal: Math.max(0, Number(fd.get('loanPrincipal') || 0)),
+              rate: Math.max(0, Number(fd.get('loanRate') || 0)),
+              tenureMonths: Math.max(1, Number(fd.get('loanTenure') || 12)),
+              emisPaid: Math.max(0, Number(fd.get('loanEmisPaid') || 0)),
+              startDate: existing?.loanMeta?.startDate || payload.lastBilled,
+            };
+          }
+          if (isEdit) {
+            const idx = state.subscriptions.findIndex(s => s.id === existing.id);
+            if (idx >= 0) state.subscriptions[idx] = { ...state.subscriptions[idx], ...payload };
+            toast(`Updated ${payload.name}`);
+          } else {
+            const newSub = {
+              id: `sub-${Date.now()}`, iconKey: data.iconKey || 'generic', status: 'active',
+              startDate: payload.lastBilled, ...payload,
+              history: [{ id: `h-${Date.now()}`, status: 'active', amount: payload.amount, cycle: payload.cycle, startDate: payload.lastBilled, endDate: null, paymentsCount: 1 }],
+            };
+            state.subscriptions.unshift(newSub);
+            if (category === 'Loan') state.selectedLoanId = newSub.id;
+            toast(`Added ${payload.name}`);
+          }
+          saveState();
+          closeModal();
+          render();
+        });
+      }
+    });
+  }
+
+  function openBillingHistoryModal(subId) {
+    const sub = state.subscriptions.find(s => s.id === subId);
+    if (!sub) return;
+    if (!Array.isArray(sub.history)) sub.history = [];
+
+    function renderSheet(container) {
+      const sorted = [...sub.history].sort((a, b) => (b.startDate || '').localeCompare(a.startDate || ''));
+      const rows = sorted.map((h, i) => {
+        const isActive = h.status === 'active';
+        const sDate = parseIso(h.startDate);
+        const eDate = h.endDate ? parseIso(h.endDate) : null;
+        const durDays = eDate ? Math.max(1, daysBetween(sDate, eDate)) : Math.max(1, daysBetween(sDate, todayMidnight()));
+        const durLabel = durDays >= 330 ? `${Math.round(durDays / 365)} year${durDays >= 550 ? 's' : ''}` : `${durDays} days`;
+        const totalPaid = Number(h.amount || 0) * Math.max(1, Number(h.paymentsCount || 1));
+
+        let gapHtml = '';
+        if (i > 0 && eDate) {
+          const gapDays = daysBetween(eDate, parseIso(sorted[i - 1].startDate));
+          if (gapDays > 15) {
+            const months = Math.max(1, Math.round(gapDays / 30));
+            gapHtml = `<div class="flex flex-col items-center py-1"><div class="w-px h-3 bg-slate-300 dark:bg-white/15"></div><div class="inline-flex items-center gap-1.5 text-[11px] font-semibold text-slate-500 px-3 py-1 rounded-full bg-slate-100 dark:bg-surface-850"><i data-lucide="pause-circle" class="w-3.5 h-3.5"></i>GAP • ${months} month${months === 1 ? '' : 's'}</div><div class="w-px h-3 bg-slate-300 dark:bg-white/15"></div></div>`;
+          }
+        }
+        return `${gapHtml}
+          <div class="p-4 rounded-2xl bg-slate-50 dark:bg-surface-850 border border-slate-200/80 dark:border-white/5 shadow-sm">
+            <div class="flex items-center justify-between gap-2 mb-2">
+              <span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase ${isActive ? 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400' : 'bg-slate-200/80 dark:bg-white/10 text-slate-600 dark:text-slate-300'}"><i data-lucide="${isActive ? 'refresh-cw' : 'square'}" class="w-3 h-3"></i>${isActive ? 'ACTIVE' : 'EXPIRED'}</span>
+              <div><span class="text-base font-bold">${fmtMoney(h.amount, 'auto')}</span> <span class="text-xs text-slate-500">${cycleInfo(h.cycle).label}</span></div>
+            </div>
+            <div class="text-sm font-medium">${fmtShortDate(sDate)} <span class="text-slate-400 mx-1">→</span> ${isActive && !eDate ? 'Ongoing' : fmtShortDate(eDate || todayMidnight())}</div>
+            <div class="text-xs text-slate-500 mt-0.5">${durLabel}</div>
+            <div class="mt-3 pt-3 border-t border-slate-200/70 dark:border-white/5 flex items-center justify-between">
+              <span class="text-xs text-slate-600 dark:text-slate-300"><strong>${fmtMoney(totalPaid, 'auto')}</strong> paid across ${h.paymentsCount || 1} payment${(h.paymentsCount || 1) === 1 ? '' : 's'}</span>
+              <button data-del-hist="${h.id}" class="p-1.5 rounded-lg text-slate-400 hover:text-red-500 hover:bg-red-500/10"><i data-lucide="trash-2" class="w-4 h-4"></i></button>
+            </div>
+          </div>`;
+      }).join('');
+
+      container.innerHTML = `
+        <div class="bg-white dark:bg-surface-900 rounded-t-3xl sm:rounded-3xl border border-slate-200 dark:border-white/10 shadow-2xl max-h-[85vh] flex flex-col overflow-hidden">
+          <div class="px-5 py-3.5 flex items-center justify-between border-b border-slate-200/70 dark:border-white/5">
+            <div><h2 class="text-lg font-bold">Billing History</h2><p class="text-xs text-slate-500">${sub.name}</p></div>
+            <div class="flex items-center gap-2">
+              <button id="hist-add-btn" class="text-xs font-semibold px-3 py-1.5 rounded-full bg-emerald-500/15 text-emerald-600 dark:text-emerald-400">+ Add</button>
+              <button id="hist-close" class="w-8 h-8 rounded-full bg-slate-100 dark:bg-surface-800 flex items-center justify-center text-slate-500"><i data-lucide="x" class="w-4 h-4"></i></button>
+            </div>
+          </div>
+          <div id="hist-body" class="p-5 overflow-y-auto space-y-2.5 flex-1">${rows || '<p class="text-sm text-slate-500 text-center py-8">No entries yet.</p>'}</div>
+        </div>`;
+      if (window.lucide) lucide.createIcons();
+      container.querySelector('#hist-close').addEventListener('click', closeModal);
+      container.querySelectorAll('[data-del-hist]').forEach(btn => btn.addEventListener('click', () => {
+        sub.history = sub.history.filter(x => x.id !== btn.dataset.delHist);
+        saveState(); renderSheet(container); render(); toast('Removed history record');
+      }));
+      container.querySelector('#hist-add-btn').addEventListener('click', () => {
+        const curSym = (CURRENCIES[state.currency] || CURRENCIES.INR).symbol;
+        const body = container.querySelector('#hist-body');
+        body.innerHTML = `<form id="hist-add-form" class="space-y-3">
+          <div class="grid grid-cols-2 gap-3">
+            <div><label class="block text-xs font-semibold text-slate-500 mb-1">Status</label><select name="status" class="w-full px-3 py-2 rounded-xl bg-slate-100 dark:bg-surface-850 border border-slate-200 dark:border-white/10 text-sm"><option value="active">Active</option><option value="expired">Expired</option></select></div>
+            <div><label class="block text-xs font-semibold text-slate-500 mb-1">Cycle</label><select name="cycle" class="w-full px-3 py-2 rounded-xl bg-slate-100 dark:bg-surface-850 border border-slate-200 dark:border-white/10 text-sm">${CYCLES.map(c => `<option value="${c.value}" ${sub.cycle === c.value ? 'selected' : ''}>${c.label}</option>`).join('')}</select></div>
+          </div>
+          <div class="grid grid-cols-2 gap-3">
+            <div><label class="block text-xs font-semibold text-slate-500 mb-1">Price (${curSym})</label><input required type="number" step="0.01" name="amount" value="${sub.amount}" class="w-full px-3 py-2 rounded-xl bg-slate-100 dark:bg-surface-850 border border-slate-200 dark:border-white/10 text-sm" /></div>
+            <div><label class="block text-xs font-semibold text-slate-500 mb-1">Payments</label><input required type="number" min="1" name="paymentsCount" value="1" class="w-full px-3 py-2 rounded-xl bg-slate-100 dark:bg-surface-850 border border-slate-200 dark:border-white/10 text-sm" /></div>
+          </div>
+          <div class="grid grid-cols-2 gap-3">
+            <div><label class="block text-xs font-semibold text-slate-500 mb-1">Start</label><input required type="date" name="startDate" value="${toIso(todayMidnight())}" class="w-full px-3 py-2 rounded-xl bg-slate-100 dark:bg-surface-850 border border-slate-200 dark:border-white/10 text-sm" /></div>
+            <div><label class="block text-xs font-semibold text-slate-500 mb-1">End (optional)</label><input type="date" name="endDate" class="w-full px-3 py-2 rounded-xl bg-slate-100 dark:bg-surface-850 border border-slate-200 dark:border-white/10 text-sm" /></div>
+          </div>
+          <div class="flex gap-2.5 pt-2">
+            <button type="button" id="hf-back" class="flex-1 py-2.5 rounded-xl bg-slate-100 dark:bg-surface-800 text-xs font-semibold">Back</button>
+            <button type="submit" class="flex-1 py-2.5 rounded-xl bg-emerald-500 text-white text-xs font-semibold">Save</button>
+          </div>
+        </form>`;
+        body.querySelector('#hf-back').addEventListener('click', () => renderSheet(container));
+        body.querySelector('#hist-add-form').addEventListener('submit', (e) => {
+          e.preventDefault();
+          const fd = new FormData(e.target);
+          sub.history.unshift({
+            id: `h-${Date.now()}`, status: String(fd.get('status')), cycle: String(fd.get('cycle')),
+            amount: Number(fd.get('amount') || 0), paymentsCount: Math.max(1, Number(fd.get('paymentsCount') || 1)),
+            startDate: String(fd.get('startDate')), endDate: String(fd.get('endDate') || '') || null,
+          });
+          saveState(); renderSheet(container); render(); toast('Billing record added');
+        });
+      });
+    }
+    openModal('<div id="hist-inner"></div>', { isSheet: true, onMount(c) { renderSheet(c.querySelector('#hist-inner')); } });
+  }
+
+  // Header
+  function renderHeader() {
+    const left = document.getElementById('header-left');
+    const right = document.getElementById('header-right');
+
+    if (state.view === 'details') {
+      const sub = state.subscriptions.find(s => s.id === state.selectedSubId);
+      left.innerHTML = `<button id="hdr-back" class="w-9 h-9 rounded-full flex items-center justify-center bg-slate-200/70 dark:bg-surface-850 hover:opacity-80"><i data-lucide="arrow-left" class="w-4 h-4"></i></button><h1 class="text-base font-bold">Details</h1>`;
+      right.innerHTML = sub ? `<button id="hdr-edit" class="px-4 py-1.5 rounded-full text-xs font-semibold bg-slate-200/80 dark:bg-surface-800">Edit</button><button id="hdr-delete" class="w-9 h-9 rounded-full flex items-center justify-center bg-red-500/15 text-red-500"><i data-lucide="trash-2" class="w-4 h-4"></i></button>` : '';
+      left.querySelector('#hdr-back').addEventListener('click', () => { state.view = 'home'; state.selectedSubId = null; render(); });
+      if (sub) {
+        right.querySelector('#hdr-edit').addEventListener('click', () => openSubscriptionFormModal(sub));
+        right.querySelector('#hdr-delete').addEventListener('click', () => confirmDialog({
+          title: `Delete ${sub.name}?`, message: 'This removes the item and its billing history.',
+          onConfirm() { state.subscriptions = state.subscriptions.filter(s => s.id !== sub.id); state.view = 'home'; state.selectedSubId = null; saveState(); render(); toast(`Deleted ${sub.name}`); }
+        }));
+      }
+      return;
+    }
+
+    const initials = (state.profileName || 'S').trim().charAt(0).toUpperCase();
+    left.innerHTML = `
+      <div class="w-10 h-10 rounded-full bg-gradient-to-br from-emerald-400 to-teal-600 text-white font-bold text-sm flex items-center justify-center shadow-sm shrink-0">${initials}</div>
+      <div class="min-w-0">
+        <div class="text-[11px] font-medium text-slate-500 dark:text-slate-400 leading-tight">${greeting()}</div>
+        <div class="text-sm font-bold tracking-wide truncate">${state.profileName || 'Subscriber'}</div>
+      </div>`;
+    const urgentCount = state.cardAlertsEnabled ? getCardAlerts().length : 0;
+    right.innerHTML = `
+      <button id="hdr-notif" title="Credit card due alerts" class="relative w-9 h-9 rounded-full flex items-center justify-center bg-slate-200/70 dark:bg-surface-850 text-slate-700 dark:text-slate-200 hover:opacity-80">
+        <i data-lucide="bell" class="w-4 h-4"></i>
+        ${urgentCount > 0 ? `<span class="absolute -top-0.5 -right-0.5 min-w-[16px] h-4 px-1 rounded-full bg-red-500 text-white text-[9px] font-bold flex items-center justify-center ring-2 ring-slate-50 dark:ring-surface-950">${urgentCount}</span>` : ''}
+      </button>
+      <button id="hdr-theme" title="Toggle theme" class="w-9 h-9 rounded-full flex items-center justify-center bg-slate-200/70 dark:bg-surface-850 text-slate-700 dark:text-slate-200 hover:opacity-80"><i data-lucide="${state.theme === 'dark' ? 'sun' : 'moon'}" class="w-4 h-4"></i></button>
+      <button id="hdr-add" title="Add subscription or loan" class="w-10 h-10 rounded-full flex items-center justify-center bg-emerald-500/20 dark:bg-emerald-500/25 text-emerald-600 dark:text-emerald-300 border border-emerald-500/30 hover:bg-emerald-500 hover:text-white transition shadow-sm"><i data-lucide="plus" class="w-5 h-5"></i></button>`;
+    right.querySelector('#hdr-notif').addEventListener('click', openNotificationsModal);
+    right.querySelector('#hdr-theme').addEventListener('click', () => { state.theme = state.theme === 'dark' ? 'light' : 'dark'; applyTheme(); saveState(); render(); });
+    right.querySelector('#hdr-add').addEventListener('click', openAddCatalogModal);
+  }
+
+  // HOME VIEW
+  function renderHome(main) {
+    const { activeCount, monthlyAvg, dueIn30Total, dueIn30Count, categories } = computeMetrics();
+    const avgParts = fmtMoneySplit(monthlyAvg);
+    const activeCatObj = categories.find(c => c.name === state.selectedCategory) || categories[0];
+    const budget = Math.max(0, Number(state.monthlyBudget || 0));
+    const budgetPct = budget > 0 ? Math.min(100, Math.round((monthlyAvg / budget) * 100)) : 0;
+    const overBudget = budget > 0 && monthlyAvg > budget;
+
+    let list = [...state.subscriptions];
+    if (state.statusFilter === 'active') list = list.filter(s => s.status === 'active');
+    else if (state.statusFilter === 'cancelled') list = list.filter(s => s.status === 'cancelled');
+    if (state.selectedCategory) list = list.filter(s => s.category === state.selectedCategory);
+
+    if (state.sortBy === 'upcoming') {
+      list.sort((a, b) => (a.status !== b.status ? (a.status === 'active' ? -1 : 1) : getNextRenewal(a).daysLeft - getNextRenewal(b).daysLeft));
+    } else if (state.sortBy === 'amount') {
+      list.sort((a, b) => getMonthlyCost(b) - getMonthlyCost(a));
+    } else {
+      list.sort((a, b) => a.name.localeCompare(b.name));
+    }
+
+    const catDisplayParts = fmtMoneySplit(activeCatObj ? activeCatObj.amount : 0);
+
+    main.innerHTML = `
+      <div class="space-y-4 animate-fade-up">
+        <!-- KPI Cards -->
+        <div class="grid grid-cols-2 gap-3">
+          <div class="rounded-3xl p-4 bg-white dark:bg-surface-900 border border-slate-200/80 dark:border-white/5 shadow-sm">
+            <div class="text-xs font-medium text-slate-500 dark:text-slate-400">Monthly Avg (Your Share)</div>
+            <div class="mt-1.5 text-2xl sm:text-3xl font-extrabold tracking-tight">${avgParts.symbol}${avgParts.whole}<span class="text-base sm:text-lg font-bold text-slate-400">.${avgParts.dec}</span></div>
+            <div class="mt-3 flex items-center justify-between gap-2">
+              <span class="px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-slate-100 dark:bg-surface-800 text-slate-600 dark:text-slate-300">${activeCount} Active</span>
+              ${budget > 0 ? `<span class="text-[10px] font-semibold ${overBudget ? 'text-red-500' : 'text-emerald-500'}">${budgetPct}% of budget</span>` : ''}
+            </div>
+            ${budget > 0 ? `<div class="mt-2 h-1.5 w-full rounded-full bg-slate-100 dark:bg-surface-800 overflow-hidden"><div class="h-full rounded-full ${overBudget ? 'bg-red-500' : 'bg-emerald-500'}" style="width:${budgetPct}%"></div></div>` : ''}
+          </div>
+          <div class="rounded-3xl p-4 bg-white dark:bg-surface-900 border border-slate-200/80 dark:border-white/5 shadow-sm">
+            <div class="text-xs font-medium text-slate-500 dark:text-slate-400">Due in 30 Days</div>
+            <div class="mt-1.5 text-2xl sm:text-3xl font-extrabold tracking-tight">${fmtMoney(dueIn30Total, 0)}</div>
+            <div class="mt-3 flex items-center justify-between">
+              <span class="px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-amber-500/15 text-amber-600 dark:text-amber-400">${dueIn30Count} Payment${dueIn30Count === 1 ? '' : 's'}</span>
+              <button id="home-ics-btn" title="Export calendar reminders (.ics)" class="inline-flex items-center gap-1 text-[11px] font-semibold text-blue-500 hover:underline"><i data-lucide="bell-plus" class="w-3.5 h-3.5"></i>.ics</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Category Breakdown Card -->
+        <div class="rounded-3xl p-5 bg-white dark:bg-surface-900 border border-slate-200/80 dark:border-white/5 shadow-sm">
+          <div class="flex items-center justify-between gap-2">
+            <h2 class="text-sm font-bold">Category Breakdown</h2>
+            <span class="text-xs font-medium text-slate-500 dark:text-slate-400">${fmtMoney(monthlyAvg, 2)} avg/month</span>
+          </div>
+          ${categories.length ? `
+            <div class="mt-3 flex items-center justify-between gap-3">
+              <div class="text-2xl font-extrabold tracking-tight">${catDisplayParts.symbol}${catDisplayParts.whole}<span class="text-base font-bold text-slate-400">.${catDisplayParts.dec}</span></div>
+              <button id="cat-clear-btn" class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold" style="background:${activeCatObj.meta.bg}; color:${activeCatObj.meta.color}">
+                <i data-lucide="${activeCatObj.meta.icon}" class="w-3.5 h-3.5"></i>${activeCatObj.name}${state.selectedCategory ? ' ×' : ''}
+              </button>
+            </div>
+            <div class="mt-4 h-2.5 w-full rounded-full overflow-hidden bg-slate-100 dark:bg-surface-800 flex gap-0.5">
+              ${categories.map(c => `<div data-seg-cat="${c.name}" title="${c.name}: ${c.pct}%" class="h-full cursor-pointer transition-opacity ${state.selectedCategory && state.selectedCategory !== c.name ? 'opacity-25' : ''}" style="width:${Math.max(2, c.pct)}%; background:${c.meta.color}"></div>`).join('')}
+            </div>
+            <div class="mt-4 grid grid-cols-2 sm:grid-cols-3 gap-x-4 gap-y-2">
+              ${categories.map(c => `
+                <button data-legend-cat="${c.name}" class="flex items-center justify-between gap-2 text-left rounded-lg px-1.5 py-1 -mx-1.5 transition ${state.selectedCategory === c.name ? 'bg-slate-100 dark:bg-surface-800' : 'hover:bg-slate-50 dark:hover:bg-surface-850'}">
+                  <span class="inline-flex items-center gap-2 min-w-0">
+                    <i data-lucide="${c.meta.icon}" class="w-3.5 h-3.5 shrink-0" style="color:${c.meta.color}"></i>
+                    <span class="text-xs font-medium truncate">${c.name}</span>
+                  </span>
+                  <span class="text-xs font-semibold text-slate-500 shrink-0">${c.pct}%</span>
+                </button>`).join('')}
+            </div>
+          ` : `<p class="mt-4 text-sm text-slate-500">Add an active subscription or loan to see your breakdown.</p>`}
+        </div>
+
+        <!-- 12-Month Cash-Flow Forecast Chart -->
+        <div class="rounded-3xl p-5 bg-white dark:bg-surface-900 border border-slate-200/80 dark:border-white/5 shadow-sm">
+          <div class="flex items-center justify-between mb-3">
+            <div>
+              <h2 class="text-sm font-bold">12-Month Cash-Flow Forecast</h2>
+              <p class="text-[11px] text-slate-500 dark:text-slate-400">Spots annual renewal spikes &amp; monthly EMI outflow</p>
+            </div>
+            <span class="text-xs font-bold text-emerald-600 dark:text-emerald-400" id="forecast-annual-total"></span>
+          </div>
+          <div class="relative h-48 w-full"><canvas id="forecast-chart"></canvas></div>
+        </div>
+
+        <!-- Subscriptions & Loans List -->
+        <div>
+          <div class="flex items-center justify-between mb-3 gap-2">
+            <div class="flex items-center gap-2">
+              <h2 class="text-lg font-bold tracking-tight">Subscriptions &amp; Bills</h2>
+              ${state.selectedCategory ? `<span class="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-600 dark:text-emerald-400">${state.selectedCategory}</span>` : ''}
+            </div>
+            <button id="sort-toggle" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold bg-white dark:bg-surface-900 border border-slate-200 dark:border-white/10">
+              <span class="capitalize">${state.sortBy}</span><i data-lucide="arrow-down-wide-narrow" class="w-3.5 h-3.5"></i>
+            </button>
+          </div>
+          <div class="flex items-center gap-2 mb-3">
+            ${['active', 'all', 'cancelled'].map(f => `<button data-status-filter="${f}" class="px-3 py-1 rounded-full text-xs font-semibold capitalize transition ${state.statusFilter === f ? 'bg-slate-900 dark:bg-white text-white dark:text-slate-900' : 'bg-white dark:bg-surface-900 text-slate-500 border border-slate-200/80 dark:border-white/5'}">${f}</button>`).join('')}
+          </div>
+
+          <div class="space-y-2.5">
+            ${list.length ? list.map(sub => {
+              const isCancelled = sub.status === 'cancelled';
+              const hike = hasPriceHike(sub);
+              const split = Number(sub.splitCount || 1);
+              return `
+                <div class="flex items-center gap-3 p-3.5 rounded-2xl bg-white dark:bg-surface-900 border border-slate-200/80 dark:border-white/5 hover:border-emerald-500/40 transition shadow-sm ${isCancelled ? 'opacity-65' : ''}">
+                  <button data-open-sub="${sub.id}" class="flex-1 min-w-0 flex items-center gap-3.5 text-left">
+                    <div class="w-11 h-11 rounded-2xl bg-slate-100 dark:bg-surface-850 flex items-center justify-center shrink-0">${brandIconSvg(sub.iconKey, 26)}</div>
+                    <div class="flex-1 min-w-0">
+                      <div class="flex items-center gap-1.5 flex-wrap">
+                        <span class="text-sm font-bold truncate">${sub.name}</span>
+                        ${sub.isTrial ? `<span class="px-1.5 py-0.5 rounded-md text-[10px] font-bold bg-indigo-500/15 text-indigo-500">TRIAL</span>` : ''}
+                        ${hike ? `<span class="px-1.5 py-0.5 rounded-md text-[10px] font-bold bg-red-500/15 text-red-500">+${hike}%</span>` : ''}
+                        ${sub.usageTag === 'Rarely Used' ? `<span class="px-1.5 py-0.5 rounded-md text-[10px] font-bold bg-amber-500/15 text-amber-500">Review</span>` : ''}
+                      </div>
+                      <div class="text-xs ${isCancelled ? 'text-red-500' : 'text-slate-500 dark:text-slate-400'} mt-0.5 flex items-center gap-1.5 flex-wrap">
+                        <span>${renewLabel(sub)}</span>
+                        <span>•</span>
+                        <span>${sub.paymentMethod || 'Manual'}</span>
+                        ${split > 1 ? `<span class="text-emerald-600 dark:text-emerald-400 font-semibold">• 1/${split} split</span>` : ''}
+                      </div>
+                    </div>
+                  </button>
+                  <div class="flex items-center gap-2 shrink-0">
+                    ${!isCancelled ? `<button data-mark-paid="${sub.id}" title="Mark as paid" class="p-2 rounded-xl bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 hover:bg-emerald-500 hover:text-white transition"><i data-lucide="check" class="w-4 h-4"></i></button>` : ''}
+                    <div class="text-right min-w-[68px]">
+                      <div class="text-sm font-bold">${fmtMoney(getShareAmount(sub), 'auto')}</div>
+                      <div class="text-[11px] text-slate-500">${cycleInfo(sub.cycle).label}</div>
+                    </div>
+                  </div>
+                </div>`;
+            }).join('') : `<div class="rounded-2xl p-8 text-center bg-white dark:bg-surface-900 border border-slate-200/80 dark:border-white/5"><p class="text-sm text-slate-500">No items match this filter.</p><button id="empty-add" class="mt-3 px-4 py-2 rounded-xl bg-emerald-500 text-white text-xs font-semibold">+ Add Item</button></div>`}
+          </div>
+        </div>
+      </div>`;
+
+    // Render 12-Month Forecast Chart
+    const now = todayMidnight();
+    const labels = [], values = [];
+    let yearTotal = 0;
+    for (let i = 0; i < 12; i++) {
+      const m = new Date(now.getFullYear(), now.getMonth() + i, 1);
+      const { totalCost } = getCalendarEventsForMonth(m.getFullYear(), m.getMonth());
+      labels.push(m.toLocaleDateString('en-US', { month: 'short' }));
+      values.push(Math.round(totalCost));
+      yearTotal += totalCost;
+    }
+    const annualEl = main.querySelector('#forecast-annual-total');
+    if (annualEl) annualEl.textContent = `${fmtCompact(yearTotal)} / yr`;
+
+    if (forecastChartInstance) { forecastChartInstance.destroy(); forecastChartInstance = null; }
+    const ctx = main.querySelector('#forecast-chart');
+    if (ctx && window.Chart) {
+      const isDark = state.theme === 'dark';
+      forecastChartInstance = new Chart(ctx, {
+        type: 'bar',
+        data: {
+          labels,
+          datasets: [{
+            data: values,
+            backgroundColor: values.map(v => v > monthlyAvg * 1.18 ? '#f59e0b' : '#10b981'),
+            borderRadius: 6,
+            borderSkipped: false,
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: {
+            legend: { display: false },
+            tooltip: {
+              callbacks: { label: (item) => fmtMoney(item.raw, 0) }
+            }
+          },
+          scales: {
+            x: { grid: { display: false }, ticks: { color: isDark ? '#94a3b8' : '#64748b', font: { size: 11 } } },
+            y: {
+              grid: { color: isDark ? 'rgba(255,255,255,0.06)' : 'rgba(15,23,42,0.06)' },
+              ticks: { color: isDark ? '#94a3b8' : '#64748b', font: { size: 10 }, callback: (v) => fmtCompact(v) }
+            }
+          }
+        }
+      });
+    }
+
+    main.querySelector('#home-ics-btn').addEventListener('click', exportIcs);
+    main.querySelector('#sort-toggle').addEventListener('click', () => {
+      const order = ['upcoming', 'amount', 'name'];
+      state.sortBy = order[(order.indexOf(state.sortBy) + 1) % order.length];
+      render();
+    });
+    main.querySelectorAll('[data-status-filter]').forEach(btn => btn.addEventListener('click', () => { state.statusFilter = btn.dataset.statusFilter; render(); }));
+    main.querySelectorAll('[data-legend-cat], [data-seg-cat]').forEach(el => el.addEventListener('click', () => {
+      const cat = el.dataset.legendCat || el.dataset.segCat;
+      state.selectedCategory = state.selectedCategory === cat ? null : cat;
+      render();
+    }));
+    const clr = main.querySelector('#cat-clear-btn');
+    if (clr) clr.addEventListener('click', () => { state.selectedCategory = null; render(); });
+    main.querySelectorAll('[data-open-sub]').forEach(btn => btn.addEventListener('click', () => { state.selectedSubId = btn.dataset.openSub; state.view = 'details'; render(); window.scrollTo({ top: 0, behavior: 'instant' }); }));
+    main.querySelectorAll('[data-mark-paid]').forEach(btn => btn.addEventListener('click', () => markAsPaid(btn.dataset.markPaid)));
+    const ea = main.querySelector('#empty-add');
+    if (ea) ea.addEventListener('click', openAddCatalogModal);
+  }
+
+  // LOANS HUB VIEW (Home Loan & Personal Loan Schedule + Amortization + Calculator)
+  function renderLoans(main) {
+    const loans = state.subscriptions.filter(s => s.category === 'Loan' && s.status === 'active');
+    if (!loans.find(l => l.id === state.selectedLoanId) && loans.length) {
+      state.selectedLoanId = loans[0].id;
+    }
+    const activeLoan = loans.find(l => l.id === state.selectedLoanId) || null;
+    const summary = activeLoan ? getLoanSummary(activeLoan) : null;
+
+    // Calculator state
+    const c = state.calc;
+    const curSym = (CURRENCIES[state.currency] || CURRENCIES.INR).symbol;
+    const baseSched = buildAmortizationSchedule(c.principal, c.rate, c.tenureYears * 12, toIso(todayMidnight()));
+    const prepaySched = buildAmortizationSchedule(c.principal, c.rate, c.tenureYears * 12, toIso(todayMidnight()), c.prepay, c.prepayMonth);
+    const monthsSaved = Math.max(0, baseSched.months - prepaySched.months);
+    const interestSaved = Math.max(0, baseSched.totalInterest - prepaySched.totalInterest);
+
+    main.innerHTML = `
+      <div class="space-y-4 animate-fade-up">
+        <!-- Sub-tabs -->
+        <div class="flex items-center gap-1.5 p-1 rounded-2xl bg-slate-200/70 dark:bg-surface-900 border border-slate-200/80 dark:border-white/5">
+          ${[
+            { id: 'overview', label: 'Upcoming & Balance' },
+            { id: 'schedule', label: 'Amortization' },
+            { id: 'calculator', label: 'Loan Calculator' },
+          ].map(t => `<button data-loan-tab="${t.id}" class="flex-1 py-2 px-2 rounded-xl text-xs font-bold transition ${state.loanSubTab === t.id ? 'bg-white dark:bg-surface-800 text-slate-900 dark:text-white shadow-sm' : 'text-slate-500 dark:text-slate-400'}">${t.label}</button>`).join('')}
+        </div>
+
+        ${state.loanSubTab !== 'calculator' ? `
+          ${loans.length ? `
+            <!-- Loan Selector Pills -->
+            <div class="flex items-center gap-2 overflow-x-auto no-scrollbar">
+              ${loans.map(l => `<button data-pick-loan="${l.id}" class="shrink-0 inline-flex items-center gap-2 px-3.5 py-2 rounded-2xl text-xs font-bold border transition ${
+                l.id === state.selectedLoanId ? 'bg-amber-500/20 border-amber-500/50 text-amber-600 dark:text-amber-300' : 'bg-white dark:bg-surface-900 border-slate-200 dark:border-white/10 text-slate-600 dark:text-slate-300'
+              }">${brandIconSvg(l.iconKey, 18)}${l.name}</button>`).join('')}
+              <button id="loan-add-new" class="shrink-0 px-3 py-2 rounded-2xl text-xs font-semibold bg-emerald-500/15 text-emerald-600 dark:text-emerald-400">+ Add Loan</button>
+            </div>
+          ` : `<div class="rounded-3xl p-8 text-center bg-white dark:bg-surface-900 border border-slate-200 dark:border-white/5"><p class="text-sm text-slate-500">No active loans added yet.</p><button id="loan-add-new" class="mt-3 px-4 py-2 rounded-xl bg-emerald-500 text-white text-xs font-semibold">+ Add Home / Personal Loan</button></div>`}
+        ` : ''}
+
+        ${state.loanSubTab === 'overview' && summary ? `
+          <!-- Loan Summary KPIs -->
+          <div class="rounded-3xl p-5 bg-white dark:bg-surface-900 border border-slate-200/80 dark:border-white/5 shadow-sm">
+            <div class="flex items-start justify-between gap-2">
+              <div>
+                <div class="text-xs font-medium text-slate-500 dark:text-slate-400">Remaining Principal</div>
+                <div class="text-3xl font-extrabold tracking-tight mt-0.5">${fmtMoney(summary.principalRemaining, 0)}</div>
+              </div>
+              <span class="px-3 py-1 rounded-full text-xs font-bold bg-amber-500/15 text-amber-600 dark:text-amber-400">${summary.rate}% p.a.</span>
+            </div>
+            <div class="mt-4">
+              <div class="flex justify-between text-xs font-medium mb-1.5">
+                <span class="text-emerald-600 dark:text-emerald-400">${Math.round((summary.principalPaid / Math.max(1, summary.principal)) * 100)}% Principal Paid</span>
+                <span class="text-slate-500">${summary.emisPaid} / ${summary.tenureMonths} EMIs</span>
+              </div>
+              <div class="w-full h-3 rounded-full bg-slate-100 dark:bg-surface-800 overflow-hidden">
+                <div class="h-full rounded-full bg-gradient-to-r from-emerald-500 to-teal-400" style="width:${Math.min(100, Math.round((summary.emisPaid / Math.max(1, summary.tenureMonths)) * 100))}%"></div>
+              </div>
+            </div>
+            <div class="mt-4 grid grid-cols-2 sm:grid-cols-4 gap-3 pt-4 border-t border-slate-200/70 dark:border-white/5">
+              <div><div class="text-[11px] text-slate-500">Monthly EMI</div><div class="text-sm font-bold">${fmtMoney(summary.emi, 0)}</div></div>
+              <div><div class="text-[11px] text-slate-500">EMIs Left</div><div class="text-sm font-bold">${summary.emisLeft} mo</div></div>
+              <div><div class="text-[11px] text-slate-500">Interest Left</div><div class="text-sm font-bold text-amber-500">${fmtCompact(summary.interestRemaining)}</div></div>
+              <div><div class="text-[11px] text-slate-500">Paid So Far</div><div class="text-sm font-bold text-emerald-500">${fmtCompact(summary.principalPaid)}</div></div>
+            </div>
+          </div>
+
+          <!-- Upcoming 6 EMIs Schedule -->
+          <div class="rounded-3xl p-5 bg-white dark:bg-surface-900 border border-slate-200/80 dark:border-white/5 shadow-sm">
+            <div class="flex items-center justify-between mb-3">
+              <h3 class="text-sm font-bold">Upcoming EMI Schedule</h3>
+              <button data-mark-paid="${activeLoan.id}" class="text-xs font-semibold px-3 py-1 rounded-full bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 hover:bg-emerald-500 hover:text-white transition">Mark Next Paid</button>
+            </div>
+            <div class="space-y-2">
+              ${summary.upcoming.map(r => `
+                <div class="flex items-center justify-between p-3 rounded-2xl bg-slate-50 dark:bg-surface-850 border border-slate-200/60 dark:border-white/5">
+                  <div>
+                    <div class="text-xs font-bold">EMI #${r.month} • ${r.dateStr}</div>
+                    <div class="text-[11px] text-slate-500 mt-0.5">Principal ${fmtMoney(r.principal, 0)} • Interest ${fmtMoney(r.interest, 0)}</div>
+                  </div>
+                  <div class="text-right">
+                    <div class="text-sm font-bold">${fmtMoney(r.emi, 0)}</div>
+                    <div class="text-[10px] text-slate-500">Bal ${fmtCompact(r.closing)}</div>
+                  </div>
+                </div>`).join('')}
+            </div>
+          </div>
+        ` : ''}
+
+        ${state.loanSubTab === 'schedule' && summary ? `
+          <div class="rounded-3xl p-4 sm:p-5 bg-white dark:bg-surface-900 border border-slate-200/80 dark:border-white/5 shadow-sm">
+            <div class="flex items-center justify-between gap-2 mb-3">
+              <div>
+                <h3 class="text-sm font-bold">${activeLoan.name} — Amortization Schedule</h3>
+                <p class="text-[11px] text-slate-500">Total ${summary.months} months • Interest ${fmtCompact(summary.totalInterest)}</p>
+              </div>
+              <div class="flex gap-1 bg-slate-100 dark:bg-surface-800 p-0.5 rounded-xl">
+                <button data-amort-view="yearly" class="px-2.5 py-1 rounded-lg text-xs font-semibold ${state.amortView === 'yearly' ? 'bg-white dark:bg-surface-900 shadow-sm' : 'text-slate-500'}">Yearly</button>
+                <button data-amort-view="monthly" class="px-2.5 py-1 rounded-lg text-xs font-semibold ${state.amortView === 'monthly' ? 'bg-white dark:bg-surface-900 shadow-sm' : 'text-slate-500'}">Monthly</button>
+              </div>
+            </div>
+            <div class="overflow-x-auto max-h-[420px] overflow-y-auto rounded-2xl border border-slate-200/70 dark:border-white/5">
+              <table class="w-full text-left text-xs">
+                <thead class="sticky top-0 bg-slate-100 dark:bg-surface-850 text-slate-600 dark:text-slate-300 font-semibold">
+                  <tr>
+                    <th class="py-2.5 px-3">${state.amortView === 'yearly' ? 'Year' : 'EMI #'}</th>
+                    <th class="py-2.5 px-3 text-right">Principal</th>
+                    <th class="py-2.5 px-3 text-right">Interest</th>
+                    <th class="py-2.5 px-3 text-right">Balance</th>
+                  </tr>
+                </thead>
+                <tbody class="divide-y divide-slate-200/60 dark:divide-white/5">
+                  ${state.amortView === 'yearly' ? (() => {
+                    const out = [];
+                    for (let y = 0; y < Math.ceil(summary.rows.length / 12); y++) {
+                      const chunk = summary.rows.slice(y * 12, (y + 1) * 12);
+                      const prin = chunk.reduce((a, r) => a + r.principal, 0);
+                      const intr = chunk.reduce((a, r) => a + r.interest, 0);
+                      const bal = chunk[chunk.length - 1].closing;
+                      const isDone = (y + 1) * 12 <= summary.emisPaid;
+                      out.push(`<tr class="${isDone ? 'opacity-50' : ''}"><td class="py-2 px-3 font-semibold">Year ${y + 1} (${chunk[0].date.getFullYear()})</td><td class="py-2 px-3 text-right text-emerald-600 dark:text-emerald-400 font-medium">${fmtMoney(prin, 0)}</td><td class="py-2 px-3 text-right text-amber-600 dark:text-amber-400">${fmtMoney(intr, 0)}</td><td class="py-2 px-3 text-right font-semibold">${fmtMoney(bal, 0)}</td></tr>`);
+                    }
+                    return out.join('');
+                  })() : summary.rows.map(r => `<tr class="${r.month <= summary.emisPaid ? 'opacity-50' : ''}"><td class="py-2 px-3 font-medium">#${r.month} · ${r.dateStr}</td><td class="py-2 px-3 text-right text-emerald-600 dark:text-emerald-400">${fmtMoney(r.principal, 0)}</td><td class="py-2 px-3 text-right text-amber-600 dark:text-amber-400">${fmtMoney(r.interest, 0)}</td><td class="py-2 px-3 text-right font-semibold">${fmtMoney(r.closing, 0)}</td></tr>`).join('')}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        ` : ''}
+
+        ${state.loanSubTab === 'calculator' ? `
+          <!-- Interactive Home & Personal Loan Calculator + Prepayment Simulator -->
+          <div class="rounded-3xl p-5 bg-white dark:bg-surface-900 border border-slate-200/80 dark:border-white/5 shadow-sm space-y-4">
+            <div class="flex items-center justify-between gap-2">
+              <h3 class="text-base font-extrabold">Loan &amp; Prepayment Calculator</h3>
+              <div class="flex gap-1 bg-slate-100 dark:bg-surface-850 p-1 rounded-xl">
+                <button data-calc-type="home" class="px-3 py-1 rounded-lg text-xs font-bold ${c.type === 'home' ? 'bg-emerald-500 text-white' : 'text-slate-500'}">Home Loan</button>
+                <button data-calc-type="personal" class="px-3 py-1 rounded-lg text-xs font-bold ${c.type === 'personal' ? 'bg-emerald-500 text-white' : 'text-slate-500'}">Personal Loan</button>
+              </div>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-5 items-center">
+              <div class="space-y-4">
+                <div>
+                  <div class="flex justify-between text-xs font-semibold mb-1"><span>Loan Amount</span><span class="text-emerald-500">${fmtMoney(c.principal, 0)}</span></div>
+                  <input id="calc-principal" type="range" min="${c.type === 'home' ? 500000 : 50000}" max="${c.type === 'home' ? 20000000 : 3000000}" step="${c.type === 'home' ? 100000 : 25000}" value="${c.principal}" class="w-full" />
+                </div>
+                <div>
+                  <div class="flex justify-between text-xs font-semibold mb-1"><span>Interest Rate (% p.a.)</span><span class="text-amber-500">${c.rate}%</span></div>
+                  <input id="calc-rate" type="range" min="6" max="20" step="0.25" value="${c.rate}" class="w-full" />
+                </div>
+                <div>
+                  <div class="flex justify-between text-xs font-semibold mb-1"><span>Tenure (Years)</span><span>${c.tenureYears} yrs (${c.tenureYears * 12} EMIs)</span></div>
+                  <input id="calc-tenure" type="range" min="1" max="${c.type === 'home' ? 30 : 7}" step="1" value="${c.tenureYears}" class="w-full" />
+                </div>
+                <div class="p-3.5 rounded-2xl bg-emerald-500/10 border border-emerald-500/20 space-y-2">
+                  <div class="flex justify-between text-xs font-bold"><span>Extra Lump-Sum Prepayment</span><span class="text-emerald-600 dark:text-emerald-400">${fmtMoney(c.prepay, 0)}</span></div>
+                  <input id="calc-prepay" type="range" min="0" max="${Math.round(c.principal * 0.5)}" step="${c.type === 'home' ? 50000 : 10000}" value="${c.prepay}" class="w-full" />
+                  <div class="flex justify-between text-[11px] text-slate-600 dark:text-slate-300">
+                    <span>Saves <strong>${monthsSaved} month${monthsSaved === 1 ? '' : 's'}</strong></span>
+                    <span>Interest saved: <strong class="text-emerald-600 dark:text-emerald-400">${fmtCompact(interestSaved)}</strong></span>
+                  </div>
+                </div>
+              </div>
+
+              <div class="space-y-4">
+                <div class="relative h-48 w-full"><canvas id="calc-chart"></canvas></div>
+                <div class="grid grid-cols-3 gap-2 text-center">
+                  <div class="p-2.5 rounded-2xl bg-slate-50 dark:bg-surface-850">
+                    <div class="text-[10px] text-slate-500">Monthly EMI</div>
+                    <div class="text-sm font-extrabold mt-0.5">${fmtMoney(baseSched.emi, 0)}</div>
+                  </div>
+                  <div class="p-2.5 rounded-2xl bg-slate-50 dark:bg-surface-850">
+                    <div class="text-[10px] text-slate-500">Total Interest</div>
+                    <div class="text-sm font-extrabold text-amber-500 mt-0.5">${fmtCompact(baseSched.totalInterest)}</div>
+                  </div>
+                  <div class="p-2.5 rounded-2xl bg-slate-50 dark:bg-surface-850">
+                    <div class="text-[10px] text-slate-500">Total Payable</div>
+                    <div class="text-sm font-extrabold mt-0.5">${fmtCompact(baseSched.totalPayment)}</div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        ` : ''}
+      </div>`;
+
+    main.querySelectorAll('[data-loan-tab]').forEach(b => b.addEventListener('click', () => { state.loanSubTab = b.dataset.loanTab; render(); }));
+    main.querySelectorAll('[data-pick-loan]').forEach(b => b.addEventListener('click', () => { state.selectedLoanId = b.dataset.pickLoan; render(); }));
+    const addL = main.querySelector('#loan-add-new');
+    if (addL) addL.addEventListener('click', () => openSubscriptionFormModal(null, { name: 'Home Loan', iconKey: 'homeloan', category: 'Loan', amount: 25000, cycle: 'monthly', paymentMethod: 'Net Banking' }));
+    main.querySelectorAll('[data-mark-paid]').forEach(b => b.addEventListener('click', () => markAsPaid(b.dataset.markPaid)));
+    main.querySelectorAll('[data-amort-view]').forEach(b => b.addEventListener('click', () => { state.amortView = b.dataset.amortView; render(); }));
+
+    if (state.loanSubTab === 'calculator') {
+      if (calcChartInstance) { calcChartInstance.destroy(); calcChartInstance = null; }
+      const cctx = main.querySelector('#calc-chart');
+      if (cctx && window.Chart) {
+        calcChartInstance = new Chart(cctx, {
+          type: 'doughnut',
+          data: {
+            labels: ['Principal', 'Total Interest'],
+            datasets: [{ data: [Math.round(c.principal), Math.round(baseSched.totalInterest)], backgroundColor: ['#10b981', '#f59e0b'], borderWidth: 0 }]
+          },
+          options: {
+            responsive: true, maintainAspectRatio: false, cutout: '68%',
+            plugins: { legend: { position: 'bottom', labels: { color: state.theme === 'dark' ? '#cbd5e1' : '#334155', font: { size: 11 } } }, tooltip: { callbacks: { label: (it) => fmtMoney(it.raw, 0) } } }
+          }
+        });
+      }
+      main.querySelectorAll('[data-calc-type]').forEach(b => b.addEventListener('click', () => {
+        if (b.dataset.calcType === 'home') {
+          state.calc = { type: 'home', principal: 3500000, rate: 8.75, tenureYears: 20, prepay: 200000, prepayMonth: 12 };
+        } else {
+          state.calc = { type: 'personal', principal: 300000, rate: 11.5, tenureYears: 3, prepay: 50000, prepayMonth: 6 };
+        }
+        render();
+      }));
+      const bindSlider = (id, key) => {
+        const el = main.querySelector(id);
+        if (el) el.addEventListener('input', (e) => { state.calc[key] = Number(e.target.value); render(); });
+      };
+      bindSlider('#calc-principal', 'principal');
+      bindSlider('#calc-rate', 'rate');
+      bindSlider('#calc-tenure', 'tenureYears');
+      bindSlider('#calc-prepay', 'prepay');
+    }
+  }
+
+  // DETAILS VIEW
+  function renderDetails(main) {
+    const sub = state.subscriptions.find(s => s.id === state.selectedSubId);
+    if (!sub) { state.view = 'home'; renderHome(main); return; }
+    const isCancelled = sub.status === 'cancelled';
+    const { totalDays, daysLeft, elapsedDays } = getNextRenewal(sub);
+    const pct = isCancelled ? 0 : Math.min(100, Math.round((elapsedDays / totalDays) * 100));
+    const totalSpent = getHistoryTotalSpent(sub);
+    const catMeta = CATEGORIES[sub.category] || CATEGORIES['Essentials'];
+    const loanSummary = sub.category === 'Loan' && sub.loanMeta ? getLoanSummary(sub) : null;
+
+    main.innerHTML = `
+      <div class="space-y-4 animate-fade-up pb-6">
+        <div class="py-6 flex flex-col items-center text-center rounded-3xl bg-gradient-to-b from-white to-slate-100/70 dark:from-surface-900 dark:to-surface-950 border border-slate-200/70 dark:border-white/5">
+          <div class="w-20 h-20 rounded-3xl bg-slate-100 dark:bg-surface-850 shadow-lg flex items-center justify-center mb-4">${brandIconSvg(sub.iconKey, 48)}</div>
+          <h2 class="text-2xl font-extrabold tracking-tight">${sub.name}</h2>
+          <div class="mt-1.5 flex items-baseline gap-1.5">
+            <span class="text-2xl font-bold">${fmtMoney(sub.amount, 'auto')}</span>
+            <span class="text-sm text-slate-500">${cycleInfo(sub.cycle).label}</span>
+          </div>
+          ${sub.splitCount > 1 ? `<div class="mt-1 text-xs font-semibold text-emerald-600 dark:text-emerald-400">Your share: ${fmtMoney(getShareAmount(sub), 'auto')} (split ${sub.splitCount} ways)</div>` : ''}
+        </div>
+
+        <div class="rounded-3xl p-4 bg-white dark:bg-surface-900 border border-slate-200/80 dark:border-white/5 shadow-sm">
+          <div class="flex items-center justify-between gap-2 mb-3">
+            <span class="text-sm font-bold">${isCancelled ? 'Subscription Cancelled' : (daysLeft === 0 ? 'Renews today' : daysLeft === 1 ? 'Renews tomorrow' : `Renews in ${daysLeft} days`)}</span>
+            <span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-semibold ${isCancelled ? 'bg-red-500/15 text-red-500' : 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400'}">
+              <i data-lucide="${isCancelled ? 'pause' : 'refresh-cw'}" class="w-3 h-3"></i>${isCancelled ? 'Cancelled' : 'Active'}
+            </span>
+          </div>
+          <div class="w-full h-2.5 rounded-full bg-slate-100 dark:bg-surface-800 overflow-hidden"><div class="progress-bar-fill h-full rounded-full ${isCancelled ? 'bg-red-500/50' : 'bg-emerald-500'}" style="width:${pct}%"></div></div>
+          <div class="mt-2.5 flex items-center justify-between text-xs text-slate-500"><span>Last Billed ${fmtShortDate(parseIso(sub.lastBilled))}</span><span>Day ${isCancelled ? '0' : elapsedDays} of ${totalDays}</span></div>
+          ${!isCancelled ? `<button id="det-mark-paid" class="mt-3 w-full py-2.5 rounded-xl bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 hover:bg-emerald-500 hover:text-white text-xs font-bold transition">Mark as Paid Today</button>` : ''}
+        </div>
+
+        ${loanSummary ? `
+          <button id="det-open-loan" class="w-full text-left rounded-3xl p-4 bg-amber-500/10 border border-amber-500/25 flex items-center justify-between gap-3">
+            <div>
+              <div class="text-sm font-bold text-amber-600 dark:text-amber-300">Loan Balance: ${fmtMoney(loanSummary.principalRemaining, 0)}</div>
+              <div class="text-xs text-slate-600 dark:text-slate-300 mt-0.5">${loanSummary.emisPaid}/${loanSummary.tenureMonths} EMIs paid • ${loanSummary.emisLeft} left • ${loanSummary.rate}% p.a.</div>
+            </div>
+            <span class="text-xs font-bold text-amber-600 dark:text-amber-400 inline-flex items-center gap-1">Schedule <i data-lucide="chevron-right" class="w-4 h-4"></i></span>
+          </button>` : ''}
+
+        <div class="rounded-3xl p-4 bg-white dark:bg-surface-900 border border-slate-200/80 dark:border-white/5 shadow-sm flex items-center justify-between gap-3">
+          <div class="flex items-center gap-3.5">
+            <div class="w-11 h-11 rounded-2xl bg-red-500/15 text-red-500 flex items-center justify-center"><i data-lucide="trending-up" class="w-5 h-5"></i></div>
+            <div><div class="text-sm font-bold">Total Spent</div><div class="text-xs text-slate-500">Since ${fmtShortDate(parseIso(sub.startDate || sub.lastBilled))}</div></div>
+          </div>
+          <div class="text-lg font-extrabold">${fmtMoney(totalSpent, 'auto')}</div>
+        </div>
+
+        <div class="rounded-3xl bg-white dark:bg-surface-900 border border-slate-200/80 dark:border-white/5 shadow-sm divide-y divide-slate-200/70 dark:divide-white/5 overflow-hidden">
+          <button id="det-history" class="w-full px-4 py-3.5 flex items-center justify-between hover:bg-slate-50 dark:hover:bg-surface-850">
+            <span class="flex items-center gap-3 text-sm font-semibold"><span class="w-8 h-8 rounded-xl bg-slate-100 dark:bg-surface-800 flex items-center justify-center text-slate-500"><i data-lucide="receipt" class="w-4 h-4"></i></span>Billing History</span>
+            <i data-lucide="chevron-right" class="w-4 h-4 text-slate-400"></i>
+          </button>
+          <div class="px-4 py-3.5 flex items-center justify-between">
+            <span class="flex items-center gap-3 text-sm font-semibold"><span class="w-8 h-8 rounded-xl bg-slate-100 dark:bg-surface-800 flex items-center justify-center text-slate-500"><i data-lucide="tag" class="w-4 h-4"></i></span>Category</span>
+            <span class="text-sm font-semibold" style="color:${catMeta.color}">${sub.category}</span>
+          </div>
+          <div class="px-4 py-3.5 flex items-center justify-between">
+            <span class="flex items-center gap-3 text-sm font-semibold"><span class="w-8 h-8 rounded-xl bg-slate-100 dark:bg-surface-800 flex items-center justify-center text-slate-500"><i data-lucide="credit-card" class="w-4 h-4"></i></span>Payment Method</span>
+            <span class="text-sm font-medium text-slate-600 dark:text-slate-300">${sub.paymentMethod || 'Manual'}</span>
+          </div>
+          <div class="px-4 py-3.5 flex items-center justify-between">
+            <span class="flex items-center gap-3 text-sm font-semibold"><span class="w-8 h-8 rounded-xl bg-slate-100 dark:bg-surface-800 flex items-center justify-center text-slate-500"><i data-lucide="arrow-up-right" class="w-4 h-4"></i></span>Website</span>
+            ${sub.website ? `<a href="${sub.website}" target="_blank" rel="noopener noreferrer" class="text-xs font-semibold text-blue-500 hover:underline truncate max-w-[180px]">${sub.website.replace(/^https?:\/\//, '')}</a>` : `<span class="text-xs text-slate-400">Not set</span>`}
+          </div>
+        </div>
+
+        <div class="pt-2 flex justify-center">
+          <button id="det-toggle-status" class="px-8 py-3 rounded-full text-sm font-semibold border transition ${isCancelled ? 'bg-emerald-500/15 border-emerald-500/30 text-emerald-600 dark:text-emerald-400' : 'bg-red-500/10 border-red-500/25 text-red-500'}">${isCancelled ? 'Reactivate Subscription' : 'Mark as Cancelled'}</button>
+        </div>
+      </div>`;
+
+    main.querySelector('#det-history').addEventListener('click', () => openBillingHistoryModal(sub.id));
+    const mp = main.querySelector('#det-mark-paid');
+    if (mp) mp.addEventListener('click', () => markAsPaid(sub.id));
+    const ol = main.querySelector('#det-open-loan');
+    if (ol) ol.addEventListener('click', () => { state.selectedLoanId = sub.id; state.loanSubTab = 'schedule'; state.view = 'loans'; render(); });
+    main.querySelector('#det-toggle-status').addEventListener('click', () => { sub.status = isCancelled ? 'active' : 'cancelled'; saveState(); render(); toast(sub.status === 'active' ? `${sub.name} reactivated` : `${sub.name} cancelled`); });
+  }
+
+  // CALENDAR VIEW
+  function renderCalendar(main) {
+    const now = todayMidnight();
+    const target = new Date(now.getFullYear(), now.getMonth() + state.calendarMonthOffset, 1);
+    const year = target.getFullYear(), month = target.getMonth();
+    const firstDayMonIdx = (target.getDay() + 6) % 7;
+    const daysInMonth = new Date(year, month + 1, 0).getDate();
+    const prevMonthDays = new Date(year, month, 0).getDate();
+    const { eventsByDay, totalCost, paymentCount } = getCalendarEventsForMonth(year, month);
+    const totalParts = fmtMoneySplit(totalCost);
+
+    const cells = [];
+    for (let i = 0; i < firstDayMonIdx; i++) cells.push({ day: prevMonthDays - firstDayMonIdx + 1 + i, inMonth: false });
+    for (let d = 1; d <= daysInMonth; d++) cells.push({ day: d, inMonth: true });
+    while (cells.length % 7 !== 0) cells.push({ day: cells.length - firstDayMonIdx - daysInMonth + 1, inMonth: false });
+
+    const selectedDay = state.selectedCalendarDay;
+    const selectedEvents = (selectedDay && eventsByDay[selectedDay]) ? eventsByDay[selectedDay] : [];
+
+    main.innerHTML = `
+      <div class="space-y-4 animate-fade-up">
+        <div class="rounded-3xl p-5 bg-white dark:bg-surface-900 border border-slate-200/80 dark:border-white/5 shadow-sm">
+          <div class="flex items-center justify-between gap-3">
+            <h2 class="text-xl font-extrabold tracking-tight">${fmtMonthYear(target)}</h2>
+            <div class="flex items-center gap-1.5">
+              ${state.calendarMonthOffset !== 0 ? `<button id="cal-today" class="px-2.5 py-1.5 rounded-xl text-xs font-semibold bg-slate-100 dark:bg-surface-800">Today</button>` : ''}
+              <button id="cal-prev" class="w-9 h-9 rounded-xl bg-slate-100 dark:bg-surface-850 flex items-center justify-center"><i data-lucide="chevron-left" class="w-4 h-4"></i></button>
+              <button id="cal-next" class="w-9 h-9 rounded-xl bg-slate-100 dark:bg-surface-850 flex items-center justify-center"><i data-lucide="chevron-right" class="w-4 h-4"></i></button>
+            </div>
+          </div>
+          <div class="mt-4 flex items-end justify-between gap-3">
+            <div>
+              <div class="text-xs text-slate-500">Total cost (Your share)</div>
+              <div class="text-2xl sm:text-3xl font-extrabold tracking-tight mt-0.5">${totalParts.symbol}${totalParts.whole}<span class="text-lg font-bold text-slate-400">.${totalParts.dec}</span></div>
+            </div>
+            <div class="flex items-center gap-2">
+              <button id="cal-ics" class="px-3 py-1 rounded-full text-xs font-semibold bg-blue-500/15 text-blue-500">Export .ics</button>
+              <span class="px-3 py-1 rounded-full text-xs font-semibold bg-slate-100 dark:bg-surface-800">${paymentCount} due</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="rounded-3xl p-3 sm:p-4 bg-white dark:bg-surface-900 border border-slate-200/80 dark:border-white/5 shadow-sm">
+          <div class="grid grid-cols-7 mb-2">${['Mon','Tue','Wed','Thu','Fri','Sat','Sun'].map(w => `<div class="text-center text-[11px] font-semibold text-slate-500 py-1">${w}</div>`).join('')}</div>
+          <div class="grid grid-cols-7 gap-1 sm:gap-1.5">
+            ${cells.map(c => {
+              const isToday = c.inMonth && year === now.getFullYear() && month === now.getMonth() && c.day === now.getDate();
+              const evs = c.inMonth ? (eventsByDay[c.day] || []) : [];
+              const isSelected = c.inMonth && selectedDay === c.day;
+              return `<button ${c.inMonth ? `data-cal-day="${c.day}"` : 'disabled'} class="min-h-[62px] sm:min-h-[76px] p-1.5 rounded-xl flex flex-col items-center justify-between border transition ${!c.inMonth ? 'bg-transparent border-transparent text-slate-300 dark:text-slate-600' : isSelected ? 'bg-emerald-500/15 border-emerald-500' : isToday ? 'bg-slate-100 dark:bg-surface-800 border-emerald-500/50' : 'bg-slate-50/70 dark:bg-surface-850/70 border-slate-200/50 dark:border-white/5'}">
+                <span class="text-xs font-bold ${isToday ? 'text-emerald-500' : ''}">${c.day}</span>
+                <div class="flex flex-wrap items-center justify-center gap-0.5 mt-1">${evs.slice(0, 2).map(s => `<span class="inline-flex">${brandIconSvg(s.iconKey, 16)}</span>`).join('')}${evs.length > 2 ? `<span class="text-[9px] font-bold text-slate-500">+${evs.length - 2}</span>` : ''}</div>
+              </button>`;
+            }).join('')}
+          </div>
+        </div>
+
+        ${selectedDay ? `<div class="rounded-3xl p-4 bg-white dark:bg-surface-900 border border-slate-200/80 dark:border-white/5 shadow-sm">
+          <div class="flex items-center justify-between mb-3"><h3 class="text-sm font-bold">${fmtShortDate(new Date(year, month, selectedDay))}</h3><span class="text-xs text-slate-500">${selectedEvents.length} due</span></div>
+          ${selectedEvents.length ? `<div class="space-y-2">${selectedEvents.map(s => `<button data-cal-sub="${s.id}" class="w-full flex items-center justify-between p-2.5 rounded-xl bg-slate-50 dark:bg-surface-850"><span class="flex items-center gap-2.5">${brandIconSvg(s.iconKey, 22)}<span class="text-sm font-semibold">${s.name}</span></span><span class="text-sm font-bold">${fmtMoney(getShareAmount(s), 'auto')}</span></button>`).join('')}</div>` : `<p class="text-xs text-slate-500">No payments due on this date.</p>`}
+        </div>` : ''}
+      </div>`;
+
+    main.querySelector('#cal-prev').addEventListener('click', () => { state.calendarMonthOffset--; state.selectedCalendarDay = null; render(); });
+    main.querySelector('#cal-next').addEventListener('click', () => { state.calendarMonthOffset++; state.selectedCalendarDay = null; render(); });
+    main.querySelector('#cal-ics').addEventListener('click', exportIcs);
+    const t = main.querySelector('#cal-today');
+    if (t) t.addEventListener('click', () => { state.calendarMonthOffset = 0; state.selectedCalendarDay = null; render(); });
+    main.querySelectorAll('[data-cal-day]').forEach(b => b.addEventListener('click', () => { const d = Number(b.dataset.calDay); state.selectedCalendarDay = state.selectedCalendarDay === d ? null : d; render(); }));
+    main.querySelectorAll('[data-cal-sub]').forEach(b => b.addEventListener('click', () => { state.selectedSubId = b.dataset.calSub; state.view = 'details'; render(); }));
+  }
+
+  // CREDIT CARD FORM MODAL
+  function openCardFormModal(existing = null) {
+    const isEdit = Boolean(existing);
+    let draft = existing ? { ...existing } : {
+      bank: '',
+      network: 'visa',
+      last4: '',
+      holder: (state.profileName || 'CARDHOLDER').toUpperCase(),
+      expiry: '12/29',
+      limit: 200000,
+      outstanding: 0,
+      statementDay: 15,
+      dueDay: 5,
+      revealed: false,
+    };
+    const curSym = (CURRENCIES[state.currency] || CURRENCIES.INR).symbol;
+
+    openModal(`
+      <div class="bg-white dark:bg-surface-900 rounded-t-3xl sm:rounded-3xl border border-slate-200 dark:border-white/10 shadow-2xl overflow-hidden max-h-[92vh] flex flex-col">
+        <div class="px-5 py-4 border-b border-slate-200/70 dark:border-white/5 flex items-center justify-between">
+          <h2 class="text-base font-bold">${isEdit ? 'Edit Credit Card' : 'Add Credit Card'}</h2>
+          <button id="cf-close" class="w-8 h-8 rounded-full bg-slate-100 dark:bg-surface-800 flex items-center justify-center text-slate-500"><i data-lucide="x" class="w-4 h-4"></i></button>
+        </div>
+        <form id="card-form" class="p-5 overflow-y-auto space-y-4">
+          <!-- Live Card Preview -->
+          <div id="cf-preview" class="cc-card cc-shine cc-pattern p-4 text-white shadow-xl flex flex-col justify-between max-w-[320px] mx-auto w-full" style="background:${CARD_NETWORKS[draft.network].gradient}">
+            <div class="flex items-start justify-between relative z-10">
+              <div>
+                <div id="cf-prev-bank" class="text-sm font-bold tracking-wide truncate max-w-[175px]">${draft.bank || 'Bank / Card Name'}</div>
+                <div id="cf-prev-net" class="text-[10px] uppercase tracking-widest opacity-80">${CARD_NETWORKS[draft.network].label}</div>
+              </div>
+              <div id="cf-prev-logo">${CARD_NETWORKS[draft.network].logo}</div>
+            </div>
+            <div class="flex items-center gap-3 relative z-10">
+              <div id="cf-prev-chip">${emvChipSvg(CARD_NETWORKS[draft.network].chipBg)}</div>
+              ${contactlessSvg()}
+            </div>
+            <div id="cf-prev-num" class="font-mono text-base font-semibold tracking-widest relative z-10">${CARD_NETWORKS[draft.network].maskFmt(draft.last4 || '••••', false)}</div>
+            <div class="flex items-end justify-between text-[10px] uppercase tracking-wider relative z-10 opacity-90">
+              <div>
+                <div class="opacity-65 text-[9px]">Cardholder</div>
+                <div id="cf-prev-holder" class="font-semibold truncate max-w-[155px]">${draft.holder || 'CARDHOLDER'}</div>
+              </div>
+              <div class="text-right">
+                <div class="opacity-65 text-[9px]">Valid Thru</div>
+                <div id="cf-prev-exp" class="font-semibold">${draft.expiry || '12/29'}</div>
+              </div>
+            </div>
+          </div>
+
+          <div class="text-[11px] text-center text-slate-500 dark:text-slate-400">
+            For your security, only the <strong>last 4 digits</strong> are saved locally. Never enter full card numbers or CVV.
+          </div>
+
+          <!-- Network Selector -->
+          <div>
+            <label class="block text-xs font-semibold text-slate-500 mb-1.5">Card Network</label>
+            <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
+              ${Object.entries(CARD_NETWORKS).map(([key, net]) => `
+                <button type="button" data-pick-net="${key}" class="cf-net-btn py-2 px-2 rounded-xl border text-xs font-bold flex flex-col items-center gap-1 transition ${
+                  draft.network === key ? 'border-emerald-500 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400' : 'border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-surface-850 text-slate-600 dark:text-slate-300'
+                }">
+                  ${net.miniIcon}
+                  <span class="truncate">${key === 'amex' ? 'Amex' : net.label}</span>
+                </button>`).join('')}
+            </div>
+          </div>
+
+          <div class="grid grid-cols-2 gap-3">
+            <div class="col-span-2 sm:col-span-1">
+              <label class="block text-xs font-semibold text-slate-500 mb-1">Card / Bank Name</label>
+              <input required name="bank" value="${(draft.bank || '').replace(/"/g, '&quot;')}" placeholder="e.g., HDFC Regalia, SBI Cashback"
+                class="w-full px-3.5 py-2.5 rounded-xl bg-slate-100 dark:bg-surface-850 border border-slate-200 dark:border-white/10 text-sm outline-none" />
+            </div>
+            <div class="col-span-2 sm:col-span-1">
+              <label class="block text-xs font-semibold text-slate-500 mb-1">Last 4 Digits Only</label>
+              <input required name="last4" maxlength="4" minlength="4" inputmode="numeric" pattern="[0-9]{4}" value="${draft.last4 || ''}" placeholder="4821"
+                class="w-full px-3.5 py-2.5 rounded-xl bg-slate-100 dark:bg-surface-850 border border-slate-200 dark:border-white/10 text-sm font-mono tracking-widest outline-none" />
+            </div>
+          </div>
+
+          <div class="grid grid-cols-2 gap-3">
+            <div>
+              <label class="block text-xs font-semibold text-slate-500 mb-1">Cardholder Label</label>
+              <input name="holder" value="${(draft.holder || '').replace(/"/g, '&quot;')}" placeholder="YOUR NAME"
+                class="w-full px-3.5 py-2 rounded-xl bg-slate-100 dark:bg-surface-850 border border-slate-200 dark:border-white/10 text-sm uppercase outline-none" />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-500 mb-1">Expiry (MM/YY)</label>
+              <input name="expiry" maxlength="5" value="${(draft.expiry || '').replace(/"/g, '&quot;')}" placeholder="08/29"
+                class="w-full px-3.5 py-2 rounded-xl bg-slate-100 dark:bg-surface-850 border border-slate-200 dark:border-white/10 text-sm font-mono outline-none" />
+            </div>
+          </div>
+
+          <div class="grid grid-cols-2 gap-3">
+            <div>
+              <label class="block text-xs font-semibold text-slate-500 mb-1">Credit Limit (${curSym})</label>
+              <input required type="number" min="0" name="limit" value="${draft.limit || 0}"
+                class="w-full px-3.5 py-2 rounded-xl bg-slate-100 dark:bg-surface-850 border border-slate-200 dark:border-white/10 text-sm outline-none" />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-500 mb-1">Current Used (${curSym})</label>
+              <input type="number" min="0" name="outstanding" value="${draft.outstanding || 0}"
+                class="w-full px-3.5 py-2 rounded-xl bg-slate-100 dark:bg-surface-850 border border-slate-200 dark:border-white/10 text-sm outline-none" />
+            </div>
+          </div>
+
+          <div class="grid grid-cols-2 gap-3">
+            <div>
+              <label class="block text-xs font-semibold text-slate-500 mb-1">Statement Day (1–28)</label>
+              <input type="number" min="1" max="31" name="statementDay" value="${draft.statementDay || 15}"
+                class="w-full px-3.5 py-2 rounded-xl bg-slate-100 dark:bg-surface-850 border border-slate-200 dark:border-white/10 text-sm outline-none" />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-500 mb-1">Bill Due Day (1–31)</label>
+              <input type="number" min="1" max="31" name="dueDay" value="${draft.dueDay || 5}"
+                class="w-full px-3.5 py-2 rounded-xl bg-slate-100 dark:bg-surface-850 border border-slate-200 dark:border-white/10 text-sm outline-none" />
+            </div>
+          </div>
+
+          <div class="pt-2 flex gap-3">
+            <button type="button" id="cf-cancel" class="flex-1 py-3 rounded-xl bg-slate-100 dark:bg-surface-800 text-sm font-semibold">Cancel</button>
+            <button type="submit" class="flex-1 py-3 rounded-xl accent-bg text-white text-sm font-semibold hover:opacity-90 transition">${isEdit ? 'Save Card' : 'Add Card'}</button>
+          </div>
+        </form>
+      </div>
+    `, {
+      isSheet: true,
+      onMount(c) {
+        c.querySelector('#cf-close').addEventListener('click', closeModal);
+        c.querySelector('#cf-cancel').addEventListener('click', closeModal);
+
+        function refreshPreview() {
+          const net = CARD_NETWORKS[draft.network] || CARD_NETWORKS.visa;
+          c.querySelector('#cf-preview').style.background = net.gradient;
+          c.querySelector('#cf-prev-bank').textContent = draft.bank || 'Bank / Card Name';
+          c.querySelector('#cf-prev-net').textContent = net.label;
+          c.querySelector('#cf-prev-logo').innerHTML = net.logo;
+          c.querySelector('#cf-prev-chip').innerHTML = emvChipSvg(net.chipBg);
+          c.querySelector('#cf-prev-num').textContent = net.maskFmt(draft.last4 || '••••', false);
+          c.querySelector('#cf-prev-holder').textContent = (draft.holder || 'CARDHOLDER').toUpperCase();
+          c.querySelector('#cf-prev-exp').textContent = draft.expiry || '12/29';
+        }
+
+        c.querySelectorAll('.cf-net-btn').forEach(btn => {
+          btn.addEventListener('click', () => {
+            draft.network = btn.dataset.pickNet;
+            c.querySelectorAll('.cf-net-btn').forEach(b => {
+              const active = b.dataset.pickNet === draft.network;
+              b.className = `cf-net-btn py-2 px-2 rounded-xl border text-xs font-bold flex flex-col items-center gap-1 transition ${
+                active ? 'border-emerald-500 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400' : 'border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-surface-850 text-slate-600 dark:text-slate-300'
+              }`;
+            });
+            refreshPreview();
+          });
+        });
+
+        const form = c.querySelector('#card-form');
+        form.bank.addEventListener('input', (e) => { draft.bank = e.target.value; refreshPreview(); });
+        form.last4.addEventListener('input', (e) => { e.target.value = e.target.value.replace(/\D/g, '').slice(0, 4); draft.last4 = e.target.value; refreshPreview(); });
+        form.holder.addEventListener('input', (e) => { draft.holder = e.target.value.toUpperCase(); refreshPreview(); });
+        form.expiry.addEventListener('input', (e) => { draft.expiry = e.target.value; refreshPreview(); });
+
+        form.addEventListener('submit', (e) => {
+          e.preventDefault();
+          const fd = new FormData(form);
+          const last4 = String(fd.get('last4') || '').replace(/\D/g, '').slice(-4);
+          if (last4.length !== 4) { toast('Enter exactly 4 digits', 'error'); return; }
+          const rec = {
+            id: isEdit ? existing.id : `card-${Date.now()}`,
+            bank: String(fd.get('bank')).trim() || 'Credit Card',
+            network: draft.network,
+            last4,
+            holder: String(fd.get('holder') || 'CARDHOLDER').trim().toUpperCase(),
+            expiry: String(fd.get('expiry') || '12/29').trim(),
+            limit: Math.max(0, Number(fd.get('limit') || 0)),
+            outstanding: Math.max(0, Number(fd.get('outstanding') || 0)),
+            statementDay: Math.min(31, Math.max(1, Number(fd.get('statementDay') || 15))),
+            dueDay: Math.min(31, Math.max(1, Number(fd.get('dueDay') || 5))),
+            revealed: Boolean(existing?.revealed),
+          };
+          if (!Array.isArray(state.cards)) state.cards = [];
+          if (isEdit) {
+            const idx = state.cards.findIndex(x => x.id === existing.id);
+            if (idx >= 0) state.cards[idx] = rec;
+            toast(`Updated ${rec.bank}`);
+          } else {
+            state.cards.push(rec);
+            state.selectedCardId = rec.id;
+            toast(`Added ${rec.bank} (•••• ${rec.last4})`);
+          }
+          saveState();
+          closeModal();
+          render();
+        });
+      }
+    });
+  }
+
+  // CREDIT CARDS VIEW
+  function renderCards(main) {
+    const cards = Array.isArray(state.cards) ? state.cards : [];
+    const totalLimit = cards.reduce((s, c) => s + Number(c.limit || 0), 0);
+    const totalUsed = cards.reduce((s, c) => s + Number(c.outstanding || 0), 0);
+    const utilPct = totalLimit > 0 ? Math.min(100, Math.round((totalUsed / totalLimit) * 100)) : 0;
+    const utilTone = utilPct >= 70 ? 'bg-red-500' : utilPct >= 30 ? 'bg-amber-500' : 'bg-emerald-500';
+    const utilText = utilPct >= 70 ? 'text-red-500' : utilPct >= 30 ? 'text-amber-500' : 'text-emerald-500';
+
+    if (!cards.find(c => c.id === state.selectedCardId) && cards.length) {
+      state.selectedCardId = cards[0].id;
+    }
+    const activeCard = cards.find(c => c.id === state.selectedCardId) || null;
+    const linkedSubs = activeCard
+      ? state.subscriptions.filter(s => s.status === 'active' && s.cardId === activeCard.id)
+      : [];
+    const linkedMonthly = linkedSubs.reduce((sum, s) => sum + getMonthlyCost(s), 0);
+
+    const cardAlerts = state.cardAlertsEnabled ? getCardAlerts() : [];
+    main.innerHTML = `
+      <div class="space-y-4 animate-fade-up">
+        ${cardAlerts.length ? `
+          <div class="space-y-2">
+            ${cardAlerts.map(({ card, dueDate, daysLeft, dueKey }) => `
+              <div class="rounded-2xl p-3.5 border ${daysLeft === 0 ? 'bg-red-500/12 border-red-500/35' : 'bg-amber-500/12 border-amber-500/35'} flex items-center justify-between gap-3">
+                <div class="flex items-center gap-2.5 min-w-0">
+                  <div class="w-8 h-8 rounded-xl ${daysLeft === 0 ? 'bg-red-500/20 text-red-500' : 'bg-amber-500/20 text-amber-500'} flex items-center justify-center shrink-0">
+                    <i data-lucide="bell-ring" class="w-4 h-4"></i>
+                  </div>
+                  <div class="min-w-0">
+                    <div class="text-xs font-extrabold ${daysLeft === 0 ? 'text-red-500' : 'text-amber-600 dark:text-amber-400'}">${daysLeft === 0 ? 'Bill Due TODAY' : 'Bill Due TOMORROW (1 day left)'}</div>
+                    <div class="text-xs text-slate-700 dark:text-slate-200 truncate">${card.bank} •••• ${card.last4} • <strong>${fmtMoney(card.outstanding, 0)}</strong> (${fmtMonthShort(dueDate)})</div>
+                  </div>
+                </div>
+                <div class="flex items-center gap-1.5 shrink-0">
+                  <button data-banner-pay="${card.id}" class="px-2.5 py-1.5 rounded-lg bg-emerald-500 text-white text-[11px] font-bold">Paid</button>
+                  <button data-banner-dismiss="${dueKey}" title="Dismiss" class="p-1.5 rounded-lg bg-slate-200/70 dark:bg-surface-800 text-slate-500"><i data-lucide="x" class="w-3.5 h-3.5"></i></button>
+                </div>
+              </div>`).join('')}
+          </div>
+        ` : ''}
+        <!-- Header KPI Card -->
+        <div class="rounded-3xl p-5 bg-white dark:bg-surface-900 border border-slate-200/80 dark:border-white/5 shadow-sm">
+          <div class="flex items-start justify-between gap-3">
+            <div>
+              <div class="text-xs font-medium text-slate-500 dark:text-slate-400">Total Card Outstanding</div>
+              <div class="text-3xl font-extrabold tracking-tight mt-0.5">${fmtMoney(totalUsed, 0)}</div>
+              <div class="text-xs text-slate-500 mt-1">Across ${cards.length} card${cards.length === 1 ? '' : 's'} • Limit ${fmtCompact(totalLimit)}</div>
+            </div>
+            <div class="flex items-center gap-2">
+              <button id="cards-privacy-btn" title="Mask / show amounts" class="w-9 h-9 rounded-full bg-slate-100 dark:bg-surface-800 flex items-center justify-center text-slate-600 dark:text-slate-300">
+                <i data-lucide="${state.privacyMask ? 'eye-off' : 'eye'}" class="w-4 h-4"></i>
+              </button>
+              <button id="cards-add-btn" class="px-3.5 py-2 rounded-full accent-bg text-white text-xs font-bold hover:opacity-90 transition">+ Add Card</button>
+            </div>
+          </div>
+          <div class="mt-4">
+            <div class="flex justify-between text-xs font-semibold mb-1">
+              <span>Overall Utilization</span>
+              <span class="${utilText}">${state.privacyMask ? '••%' : `${utilPct}%`}</span>
+            </div>
+            <div class="w-full h-2.5 rounded-full bg-slate-100 dark:bg-surface-800 overflow-hidden">
+              <div class="progress-bar-fill h-full rounded-full ${utilTone}" style="width:${utilPct}%"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Visual Credit Cards Grid -->
+        ${cards.length ? `
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            ${cards.map(cd => {
+              const net = CARD_NETWORKS[cd.network] || CARD_NETWORKS.visa;
+              const isSelected = activeCard && cd.id === activeCard.id;
+              const cUtil = cd.limit > 0 ? Math.min(100, Math.round((Number(cd.outstanding || 0) / Number(cd.limit)) * 100)) : 0;
+              const cLinkedCount = state.subscriptions.filter(s => s.status === 'active' && s.cardId === cd.id).length;
+              return `
+                <div class="space-y-2">
+                  <div data-select-card="${cd.id}" class="cc-card cc-shine cc-pattern p-5 text-white shadow-xl cursor-pointer transition-all hover:scale-[1.01] flex flex-col justify-between ${isSelected ? 'ring-2 ring-emerald-400 ring-offset-2 ring-offset-slate-50 dark:ring-offset-surface-950' : 'opacity-95'}" style="background:${net.gradient}">
+                    <!-- Top row -->
+                    <div class="flex items-start justify-between gap-2 relative z-10">
+                      <div class="min-w-0">
+                        <div class="text-sm font-bold tracking-wide truncate">${cd.bank}</div>
+                        <div class="text-[10px] uppercase tracking-widest opacity-80">${net.label}</div>
+                      </div>
+                      <div class="shrink-0">${net.logo}</div>
+                    </div>
+
+                    <!-- Chip + Contactless -->
+                    <div class="flex items-center justify-between relative z-10">
+                      <div class="flex items-center gap-3">
+                        ${emvChipSvg(net.chipBg)}
+                        ${contactlessSvg()}
+                      </div>
+                      <button data-toggle-card-mask="${cd.id}" title="Toggle mask style" class="w-8 h-8 rounded-full bg-white/15 hover:bg-white/25 flex items-center justify-center transition">
+                        <i data-lucide="${cd.revealed ? 'eye-off' : 'eye'}" class="w-3.5 h-3.5"></i>
+                      </button>
+                    </div>
+
+                    <!-- Masked Card Number (last 4 only) -->
+                    <div class="font-mono text-base sm:text-lg font-semibold tracking-widest relative z-10">
+                      ${net.maskFmt(cd.last4, Boolean(cd.revealed))}
+                    </div>
+
+                    <!-- Holder + Expiry -->
+                    <div class="flex items-end justify-between gap-2 text-[10px] uppercase tracking-wider relative z-10">
+                      <div class="min-w-0">
+                        <div class="opacity-65 text-[9px]">Cardholder</div>
+                        <div class="font-semibold truncate">${cd.holder || 'CARDHOLDER'}</div>
+                      </div>
+                      <div class="text-center shrink-0">
+                        <div class="opacity-65 text-[9px]">Bill / Due</div>
+                        <div class="font-semibold">${cd.statementDay} / ${cd.dueDay}</div>
+                      </div>
+                      <div class="text-right shrink-0">
+                        <div class="opacity-65 text-[9px]">Valid Thru</div>
+                        <div class="font-semibold">${cd.expiry || '12/29'}</div>
+                      </div>
+                    </div>
+                  </div>
+
+                  <!-- Mini card meta bar -->
+                  <div class="px-3.5 py-2.5 rounded-2xl bg-white dark:bg-surface-900 border border-slate-200/80 dark:border-white/5 flex items-center justify-between gap-2">
+                    <div class="min-w-0">
+                      <div class="text-xs font-bold flex items-center gap-1.5 flex-wrap">
+                        <span>${fmtMoney(cd.outstanding, 0)} <span class="text-[11px] font-medium text-slate-500">/ ${fmtCompact(cd.limit)} (${state.privacyMask ? '••' : cUtil}%)</span></span>
+                        ${(() => {
+                          if (!state.cardAlertsEnabled || Number(cd.outstanding || 0) <= 0) return '';
+                          const di = getCardDueInfo(cd);
+                          if (di.daysLeft === 0) return '<span class="px-1.5 py-0.5 rounded bg-red-500/15 text-red-500 text-[9px] font-extrabold">DUE TODAY</span>';
+                          if (di.daysLeft === 1) return '<span class="px-1.5 py-0.5 rounded bg-amber-500/15 text-amber-600 dark:text-amber-400 text-[9px] font-extrabold">DUE TOMORROW</span>';
+                          return '';
+                        })()}
+                      </div>
+                      <div class="text-[11px] text-slate-500">${cLinkedCount} linked bill${cLinkedCount === 1 ? '' : 's'} • Due in ${getCardDueInfo(cd).daysLeft}d</div>
+                    </div>
+                    <div class="flex items-center gap-1 shrink-0">
+                      <button data-edit-card="${cd.id}" title="Edit card" class="p-1.5 rounded-lg bg-slate-100 dark:bg-surface-800 text-slate-600 dark:text-slate-300 hover:opacity-80"><i data-lucide="pencil" class="w-3.5 h-3.5"></i></button>
+                      <button data-del-card="${cd.id}" title="Delete card" class="p-1.5 rounded-lg bg-red-500/10 text-red-500 hover:bg-red-500/20"><i data-lucide="trash-2" class="w-3.5 h-3.5"></i></button>
+                    </div>
+                  </div>
+                </div>`;
+            }).join('')}
+          </div>
+        ` : `
+          <div class="rounded-3xl p-8 text-center bg-white dark:bg-surface-900 border border-slate-200/80 dark:border-white/5">
+            <p class="text-sm text-slate-500">No credit cards saved yet.</p>
+            <button id="empty-add-card" class="mt-3 px-4 py-2 rounded-xl accent-bg text-white text-xs font-semibold">+ Add First Card</button>
+          </div>
+        `}
+
+        <!-- Selected Card Linked Subscriptions -->
+        ${activeCard ? `
+          <div class="rounded-3xl p-5 bg-white dark:bg-surface-900 border border-slate-200/80 dark:border-white/5 shadow-sm">
+            <div class="flex items-center justify-between gap-2 mb-3">
+              <div>
+                <h3 class="text-sm font-bold flex items-center gap-2">
+                  ${(CARD_NETWORKS[activeCard.network] || CARD_NETWORKS.visa).miniIcon}
+                  <span>${activeCard.bank} •••• ${activeCard.last4}</span>
+                </h3>
+                <p class="text-[11px] text-slate-500">Recurring spend billed to this card: <strong>${fmtMoney(linkedMonthly, 0)}/mo</strong></p>
+              </div>
+              <span class="px-2.5 py-1 rounded-full text-[11px] font-semibold bg-slate-100 dark:bg-surface-800">Due on ${activeCard.dueDay}th</span>
+            </div>
+            ${linkedSubs.length ? `
+              <div class="space-y-2">
+                ${linkedSubs.map(sub => `
+                  <button data-card-open-sub="${sub.id}" class="w-full flex items-center justify-between p-3 rounded-2xl bg-slate-50 dark:bg-surface-850 hover:opacity-90 transition text-left">
+                    <span class="flex items-center gap-3 min-w-0">
+                      ${brandIconSvg(sub.iconKey, 24)}
+                      <span class="min-w-0">
+                        <span class="block text-sm font-semibold truncate">${sub.name}</span>
+                        <span class="block text-[11px] text-slate-500">${renewLabel(sub)}</span>
+                      </span>
+                    </span>
+                    <span class="text-sm font-bold shrink-0">${fmtMoney(getShareAmount(sub), 'auto')}</span>
+                  </button>`).join('')}
+              </div>
+            ` : `<p class="text-xs text-slate-500 py-3">No subscriptions linked to this card yet. Edit a subscription and set Payment Method to <strong>Credit Card</strong> to link it here.</p>`}
+          </div>
+        ` : ''}
+
+        <div class="text-[11px] text-center text-slate-500 dark:text-slate-400 px-2">
+          Privacy note: SubFlow stores only the <strong>last 4 digits</strong> locally in your browser. Never enter full card numbers or CVVs.
+        </div>
+      </div>
+    `;
+
+    main.querySelectorAll('[data-banner-pay]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const cd = state.cards.find(x => x.id === btn.dataset.bannerPay);
+        if (cd) { cd.outstanding = 0; saveState(); render(); toast(`Marked ${cd.bank} bill as paid`); }
+      });
+    });
+    main.querySelectorAll('[data-banner-dismiss]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        if (!Array.isArray(state.dismissedCardAlerts)) state.dismissedCardAlerts = [];
+        if (!state.dismissedCardAlerts.includes(btn.dataset.bannerDismiss)) state.dismissedCardAlerts.push(btn.dataset.bannerDismiss);
+        saveState(); render(); toast('Alert dismissed');
+      });
+    });
+    main.querySelector('#cards-add-btn').addEventListener('click', () => openCardFormModal(null));
+    const emptyAdd = main.querySelector('#empty-add-card');
+    if (emptyAdd) emptyAdd.addEventListener('click', () => openCardFormModal(null));
+    main.querySelector('#cards-privacy-btn').addEventListener('click', () => {
+      state.privacyMask = !state.privacyMask;
+      saveState();
+      render();
+      toast(state.privacyMask ? 'Balances masked' : 'Balances visible');
+    });
+    main.querySelectorAll('[data-select-card]').forEach(el => {
+      el.addEventListener('click', (e) => {
+        if (e.target.closest('[data-toggle-card-mask]')) return;
+        state.selectedCardId = el.dataset.selectCard;
+        render();
+      });
+    });
+    main.querySelectorAll('[data-toggle-card-mask]').forEach(btn => {
+      btn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const cd = state.cards.find(x => x.id === btn.dataset.toggleCardMask);
+        if (cd) { cd.revealed = !cd.revealed; saveState(); render(); }
+      });
+    });
+    main.querySelectorAll('[data-edit-card]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const cd = state.cards.find(x => x.id === btn.dataset.editCard);
+        if (cd) openCardFormModal(cd);
+      });
+    });
+    main.querySelectorAll('[data-del-card]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const cd = state.cards.find(x => x.id === btn.dataset.delCard);
+        if (!cd) return;
+        confirmDialog({
+          title: `Delete ${cd.bank}?`,
+          message: `Removes card •••• ${cd.last4} from your wallet. Linked subscriptions will remain active.`,
+          onConfirm() {
+            state.cards = state.cards.filter(x => x.id !== cd.id);
+            state.subscriptions.forEach(sub => { if (sub.cardId === cd.id) sub.cardId = ''; });
+            saveState();
+            render();
+            toast(`Deleted ${cd.bank}`);
+          }
+        });
+      });
+    });
+    main.querySelectorAll('[data-card-open-sub]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        state.selectedSubId = btn.dataset.cardOpenSub;
+        state.view = 'details';
+        render();
+      });
+    });
+  }
+
+  // SETTINGS VIEW
+  function renderSettings(main) {
+    const upcoming = state.subscriptions.filter(s => s.status === 'active').map(s => ({ sub: s, info: getNextRenewal(s) })).sort((a, b) => a.info.daysLeft - b.info.daysLeft).slice(0, 6);
+    const activeSubsCount = state.subscriptions.filter(s => s.status === 'active' && s.category !== 'Loan').length;
+    const activeLoansCount = state.subscriptions.filter(s => s.status === 'active' && s.category === 'Loan').length;
+    const cancelledCount = state.subscriptions.filter(s => s.status === 'cancelled').length;
+    const cardsCount = (state.cards || []).length;
+
+    main.innerHTML = `
+      <div class="space-y-4 animate-fade-up">
+        <!-- Quick Overview Stats -->
+        <div class="grid grid-cols-4 gap-2">
+          <div class="rounded-2xl p-3 bg-white dark:bg-surface-900 border border-slate-200/80 dark:border-white/5 text-center">
+            <div class="text-lg font-extrabold accent-text">${activeSubsCount}</div>
+            <div class="text-[10px] font-medium text-slate-500">Subs</div>
+          </div>
+          <div class="rounded-2xl p-3 bg-white dark:bg-surface-900 border border-slate-200/80 dark:border-white/5 text-center">
+            <div class="text-lg font-extrabold text-amber-500">${activeLoansCount}</div>
+            <div class="text-[10px] font-medium text-slate-500">Loans</div>
+          </div>
+          <div class="rounded-2xl p-3 bg-white dark:bg-surface-900 border border-slate-200/80 dark:border-white/5 text-center">
+            <div class="text-lg font-extrabold text-blue-500">${cardsCount}</div>
+            <div class="text-[10px] font-medium text-slate-500">Cards</div>
+          </div>
+          <div class="rounded-2xl p-3 bg-white dark:bg-surface-900 border border-slate-200/80 dark:border-white/5 text-center">
+            <div class="text-lg font-extrabold text-slate-400">${cancelledCount}</div>
+            <div class="text-[10px] font-medium text-slate-500">Cancelled</div>
+          </div>
+        </div>
+
+        <!-- Local Backup & Sync -->
+        <div class="rounded-3xl p-5 bg-white dark:bg-surface-900 border border-slate-200/80 dark:border-white/5 shadow-sm">
+          <div class="flex items-start justify-between gap-3">
+            <div>
+              <h2 class="text-lg font-extrabold tracking-tight">Local Backup &amp; Sync</h2>
+              <p class="text-xs text-slate-500 mt-1">All data stays in browser <code>localStorage</code> (${state.subscriptions.length} items, ${cardsCount} cards). Export anytime.</p>
+            </div>
+            <div class="w-10 h-10 rounded-xl bg-emerald-500/15 text-emerald-500 flex items-center justify-center shrink-0"><i data-lucide="cloud-check" class="w-5 h-5"></i></div>
+          </div>
+          <div class="mt-4 pt-3 border-t border-slate-200/70 dark:border-white/5 flex items-center justify-between">
+            <div>
+              <div class="text-sm font-semibold">Auto-Save Locally</div>
+              <div class="text-[11px] text-emerald-600 dark:text-emerald-400">Saved ${timeAgo(state.lastSyncedAt)}</div>
+            </div>
+            <button id="toggle-sync" role="switch" aria-checked="${state.cloudSync}" class="w-12 h-7 rounded-full p-1 transition-colors ${state.cloudSync ? 'bg-blue-500' : 'bg-slate-300 dark:bg-surface-700'}"><div class="w-5 h-5 rounded-full bg-white shadow transition-transform ${state.cloudSync ? 'translate-x-5' : ''}"></div></button>
+          </div>
+          <div class="mt-3 flex gap-2">
+            <button id="btn-sync-now" class="px-4 py-2 rounded-xl bg-slate-100 dark:bg-surface-800 text-xs font-semibold">Save Now</button>
+          </div>
+        </div>
+
+        <!-- Exports & Imports -->
+        <div class="rounded-3xl bg-white dark:bg-surface-900 border border-slate-200/80 dark:border-white/5 shadow-sm divide-y divide-slate-200/70 dark:divide-white/5 overflow-hidden">
+          <button id="btn-export-json" class="w-full p-4 flex items-center gap-3.5 text-left hover:bg-slate-50 dark:hover:bg-surface-850"><div class="w-10 h-10 rounded-xl bg-emerald-500/15 text-emerald-500 flex items-center justify-center"><i data-lucide="file-up" class="w-5 h-5"></i></div><div class="flex-1"><div class="text-sm font-bold">Export JSON Backup</div><div class="text-xs text-slate-500">Includes subscriptions, loans, cards &amp; settings</div></div><i data-lucide="chevron-right" class="w-4 h-4 text-slate-400"></i></button>
+          <button id="btn-export-csv" class="w-full p-4 flex items-center gap-3.5 text-left hover:bg-slate-50 dark:hover:bg-surface-850"><div class="w-10 h-10 rounded-xl bg-teal-500/15 text-teal-500 flex items-center justify-center"><i data-lucide="table" class="w-5 h-5"></i></div><div class="flex-1"><div class="text-sm font-bold">Export CSV / Excel</div><div class="text-xs text-slate-500">Spreadsheet-ready ledger of all items</div></div><i data-lucide="chevron-right" class="w-4 h-4 text-slate-400"></i></button>
+          <button id="btn-export-ics" class="w-full p-4 flex items-center gap-3.5 text-left hover:bg-slate-50 dark:hover:bg-surface-850"><div class="w-10 h-10 rounded-xl bg-amber-500/15 text-amber-500 flex items-center justify-center"><i data-lucide="calendar-plus" class="w-5 h-5"></i></div><div class="flex-1"><div class="text-sm font-bold">Export Calendar Reminders (.ics)</div><div class="text-xs text-slate-500">Alert ${state.reminderDays} day${state.reminderDays === 1 ? '' : 's'} before each due date</div></div><i data-lucide="chevron-right" class="w-4 h-4 text-slate-400"></i></button>
+          <button id="btn-import" class="w-full p-4 flex items-center gap-3.5 text-left hover:bg-slate-50 dark:hover:bg-surface-850"><div class="w-10 h-10 rounded-xl bg-blue-500/15 text-blue-500 flex items-center justify-center"><i data-lucide="file-down" class="w-5 h-5"></i></div><div class="flex-1"><div class="text-sm font-bold">Import JSON Backup</div><div class="text-xs text-slate-500">Restore data from a saved backup</div></div><i data-lucide="chevron-right" class="w-4 h-4 text-slate-400"></i></button>
+        </div>
+
+        <!-- Appearance & Privacy -->
+        <div class="rounded-3xl p-4 bg-white dark:bg-surface-900 border border-slate-200/80 dark:border-white/5 shadow-sm space-y-4">
+          <h3 class="text-sm font-bold">Appearance &amp; Privacy</h3>
+          <div class="flex items-center justify-between">
+            <div>
+              <div class="text-sm font-semibold">Dark Mode</div>
+              <div class="text-[11px] text-slate-500">Switch between dark and light theme</div>
+            </div>
+            <button id="pref-theme" role="switch" aria-checked="${state.theme === 'dark'}" class="w-12 h-7 rounded-full p-1 transition-colors ${state.theme === 'dark' ? 'bg-emerald-500' : 'bg-slate-300 dark:bg-surface-700'}"><div class="w-5 h-5 rounded-full bg-white shadow transition-transform ${state.theme === 'dark' ? 'translate-x-5' : ''}"></div></button>
+          </div>
+          <div class="flex items-center justify-between pt-3 border-t border-slate-200/70 dark:border-white/5">
+            <div>
+              <div class="text-sm font-semibold">Mask Balances (Privacy Mode)</div>
+              <div class="text-[11px] text-slate-500">Hide currency amounts &amp; card balances on screen</div>
+            </div>
+            <button id="pref-privacy" role="switch" aria-checked="${state.privacyMask}" class="w-12 h-7 rounded-full p-1 transition-colors ${state.privacyMask ? 'bg-emerald-500' : 'bg-slate-300 dark:bg-surface-700'}"><div class="w-5 h-5 rounded-full bg-white shadow transition-transform ${state.privacyMask ? 'translate-x-5' : ''}"></div></button>
+          </div>
+          <div class="flex items-center justify-between pt-3 border-t border-slate-200/70 dark:border-white/5">
+            <div>
+              <div class="text-sm font-semibold">1-Day Credit Card Due Alerts</div>
+              <div class="text-[11px] text-slate-500">Show bell badge, banner &amp; browser alerts 1 day before card due date</div>
+            </div>
+            <button id="pref-card-alerts" role="switch" aria-checked="${state.cardAlertsEnabled}" class="w-12 h-7 rounded-full p-1 transition-colors ${state.cardAlertsEnabled ? 'bg-emerald-500' : 'bg-slate-300 dark:bg-surface-700'}"><div class="w-5 h-5 rounded-full bg-white shadow transition-transform ${state.cardAlertsEnabled ? 'translate-x-5' : ''}"></div></button>
+          </div>
+          <div class="pt-3 border-t border-slate-200/70 dark:border-white/5">
+            <div class="text-xs font-semibold text-slate-500 mb-2">Accent Color</div>
+            <div class="flex items-center gap-2.5">
+              ${Object.entries(ACCENTS).map(([k, v]) => `
+                <button data-accent="${k}" title="${v.label}" class="w-8 h-8 rounded-full transition-transform ${state.accentColor === k ? 'scale-110 ring-2 ring-offset-2 ring-slate-900 dark:ring-white dark:ring-offset-surface-900' : 'opacity-80 hover:opacity-100'}" style="background:${v.hex}"></button>
+              `).join('')}
+            </div>
+          </div>
+        </div>
+
+        <!-- Preferences & Smart Defaults -->
+        <div class="rounded-3xl p-4 bg-white dark:bg-surface-900 border border-slate-200/80 dark:border-white/5 shadow-sm space-y-4">
+          <h3 class="text-sm font-bold">Preferences &amp; Smart Defaults</h3>
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <div><label class="block text-xs font-semibold text-slate-500 mb-1">Display Name</label><input id="pref-name" type="text" value="${(state.profileName || '').replace(/"/g, '&quot;')}" class="w-full px-3 py-2 rounded-xl bg-slate-100 dark:bg-surface-850 border border-slate-200 dark:border-white/10 text-sm" /></div>
+            <div><label class="block text-xs font-semibold text-slate-500 mb-1">Currency</label><select id="pref-currency" class="w-full px-3 py-2 rounded-xl bg-slate-100 dark:bg-surface-850 border border-slate-200 dark:border-white/10 text-sm">${Object.values(CURRENCIES).map(c => `<option value="${c.code}" ${state.currency === c.code ? 'selected' : ''}>${c.label}</option>`).join('')}</select></div>
+            <div><label class="block text-xs font-semibold text-slate-500 mb-1">Monthly Budget Cap</label><input id="pref-budget" type="number" min="0" value="${state.monthlyBudget || 0}" class="w-full px-3 py-2 rounded-xl bg-slate-100 dark:bg-surface-850 border border-slate-200 dark:border-white/10 text-sm" /></div>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-2 border-t border-slate-200/70 dark:border-white/5">
+            <div>
+              <label class="block text-xs font-semibold text-slate-500 mb-1">Number Format</label>
+              <select id="pref-numfmt" class="w-full px-3 py-2 rounded-xl bg-slate-100 dark:bg-surface-850 border border-slate-200 dark:border-white/10 text-sm">
+                <option value="indian" ${state.numberFormat === 'indian' ? 'selected' : ''}>Indian (1,00,000 / L, Cr)</option>
+                <option value="intl" ${state.numberFormat === 'intl' ? 'selected' : ''}>International (100,000 / K, M)</option>
+              </select>
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-500 mb-1">Default Billing Cycle</label>
+              <select id="pref-def-cycle" class="w-full px-3 py-2 rounded-xl bg-slate-100 dark:bg-surface-850 border border-slate-200 dark:border-white/10 text-sm">
+                ${CYCLES.map(c => `<option value="${c.value}" ${state.defaultCycle === c.value ? 'selected' : ''}>${c.label}</option>`).join('')}
+              </select>
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-500 mb-1">Reminder Lead Time</label>
+              <select id="pref-reminder" class="w-full px-3 py-2 rounded-xl bg-slate-100 dark:bg-surface-850 border border-slate-200 dark:border-white/10 text-sm">
+                <option value="1" ${Number(state.reminderDays) === 1 ? 'selected' : ''}>1 day before due</option>
+                <option value="3" ${Number(state.reminderDays) === 3 ? 'selected' : ''}>3 days before due</option>
+                <option value="7" ${Number(state.reminderDays) === 7 ? 'selected' : ''}>7 days before due</option>
+              </select>
+            </div>
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-500 mb-1">Default Payment Method</label>
+            <select id="pref-def-pm" class="w-full sm:w-1/2 px-3 py-2 rounded-xl bg-slate-100 dark:bg-surface-850 border border-slate-200 dark:border-white/10 text-sm">
+              ${PAYMENT_METHODS.map(m => `<option value="${m}" ${state.defaultPaymentMethod === m ? 'selected' : ''}>${m}</option>`).join('')}
+            </select>
+          </div>
+        </div>
+
+        <!-- Upcoming Widget Preview -->
+        <div class="rounded-3xl p-4 bg-surface-900 text-white border border-white/10 shadow-lg">
+          <div class="flex items-start justify-between gap-2 mb-3">
+            <div><h3 class="text-base font-extrabold">Upcoming</h3><div class="text-[11px] text-slate-400">Updated ${fmtMonthShort(new Date())}, ${new Date().toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })}</div></div>
+            <button id="widget-refresh" class="px-3 py-1 rounded-full text-xs font-semibold bg-emerald-500/20 text-emerald-400">Refresh</button>
+          </div>
+          <div class="space-y-2">
+            ${upcoming.map(({ sub, info }) => `<button data-wid-sub="${sub.id}" class="w-full flex items-center justify-between gap-3 px-3.5 py-2.5 rounded-2xl bg-surface-850 hover:bg-surface-800 text-left">
+              <div class="min-w-0"><div class="text-sm font-semibold truncate">${sub.name}</div><div class="text-[11px] text-slate-400">${info.daysLeft === 0 ? 'Renews today' : info.daysLeft === 1 ? 'Renews tomorrow' : `Renews in ${info.daysLeft} days`}</div></div>
+              <div class="text-right shrink-0"><div class="text-sm font-bold text-emerald-400">${fmtMoney(getShareAmount(sub), 'auto')}</div><div class="text-[10px] text-slate-400">${cycleInfo(sub.cycle).label}</div></div>
+            </button>`).join('')}
+          </div>
+        </div>
+
+        <!-- Danger Zone / Maintenance -->
+        <div class="rounded-3xl p-4 bg-white dark:bg-surface-900 border border-slate-200/80 dark:border-white/5 shadow-sm flex flex-wrap items-center justify-between gap-3">
+          <button id="btn-clear-cancelled" class="text-xs font-semibold text-amber-600 dark:text-amber-400 hover:underline ${cancelledCount === 0 ? 'opacity-40 pointer-events-none' : ''}">Clear Cancelled (${cancelledCount})</button>
+          <button id="btn-reset" class="text-xs font-semibold text-red-500 hover:underline">Reset Sample Data</button>
+        </div>
+      </div>`;
+
+    main.querySelector('#toggle-sync').addEventListener('click', () => { state.cloudSync = !state.cloudSync; saveState(); render(); toast(state.cloudSync ? 'Auto-save enabled' : 'Auto-save paused'); });
+    main.querySelector('#btn-sync-now').addEventListener('click', () => { state.lastSyncedAt = new Date().toISOString(); saveState(); render(); toast('Saved locally'); });
+    main.querySelector('#btn-export-json').addEventListener('click', () => {
+      downloadFile(JSON.stringify({ exportedAt: new Date().toISOString(), profileName: state.profileName, currency: state.currency, monthlyBudget: state.monthlyBudget, numberFormat: state.numberFormat, reminderDays: state.reminderDays, defaultCycle: state.defaultCycle, defaultPaymentMethod: state.defaultPaymentMethod, accentColor: state.accentColor, cards: state.cards, subscriptions: state.subscriptions }, null, 2), `subflow-backup-${toIso(todayMidnight())}.json`, 'application/json');
+      toast('JSON backup exported');
+    });
+    main.querySelector('#btn-export-csv').addEventListener('click', exportCsv);
+    main.querySelector('#btn-export-ics').addEventListener('click', exportIcs);
+    main.querySelector('#btn-import').addEventListener('click', () => document.getElementById('import-file-input').click());
+    main.querySelector('#widget-refresh').addEventListener('click', () => { render(); toast('Widget refreshed'); });
+    main.querySelectorAll('[data-wid-sub]').forEach(b => b.addEventListener('click', () => { state.selectedSubId = b.dataset.widSub; state.view = 'details'; render(); }));
+    main.querySelector('#pref-theme').addEventListener('click', () => { state.theme = state.theme === 'dark' ? 'light' : 'dark'; applyTheme(); saveState(); render(); });
+    main.querySelector('#pref-privacy').addEventListener('click', () => { state.privacyMask = !state.privacyMask; saveState(); render(); toast(state.privacyMask ? 'Privacy mask enabled' : 'Privacy mask disabled'); });
+    main.querySelector('#pref-card-alerts').addEventListener('click', () => {
+      state.cardAlertsEnabled = !state.cardAlertsEnabled;
+      saveState();
+      render();
+      if (state.cardAlertsEnabled) {
+        const urgent = getCardAlerts();
+        if (urgent.length) {
+          requestNotificationPermissionAndTest(
+            'Credit Card Due Tomorrow',
+            `${urgent[0].card.bank} (•••• ${urgent[0].card.last4}) is due in ${urgent[0].daysLeft} day(s)!`
+          );
+        } else {
+          toast('1-day card alerts enabled');
+        }
+      } else {
+        toast('1-day card alerts paused');
+      }
+    });
+    main.querySelectorAll('[data-accent]').forEach(b => b.addEventListener('click', () => { state.accentColor = b.dataset.accent; applyTheme(); saveState(); render(); toast(`Accent set to ${ACCENTS[state.accentColor].label}`); }));
+    main.querySelector('#pref-name').addEventListener('change', (e) => { state.profileName = e.target.value.trim() || 'Subscriber'; saveState(); renderHeader(); toast('Name updated'); });
+    main.querySelector('#pref-currency').addEventListener('change', (e) => { state.currency = e.target.value; saveState(); render(); toast(`Currency set to ${state.currency}`); });
+    main.querySelector('#pref-budget').addEventListener('change', (e) => { state.monthlyBudget = Math.max(0, Number(e.target.value || 0)); saveState(); render(); toast('Monthly budget updated'); });
+    main.querySelector('#pref-numfmt').addEventListener('change', (e) => { state.numberFormat = e.target.value; saveState(); render(); toast('Number format updated'); });
+    main.querySelector('#pref-def-cycle').addEventListener('change', (e) => { state.defaultCycle = e.target.value; saveState(); toast('Default cycle updated'); });
+    main.querySelector('#pref-reminder').addEventListener('change', (e) => { state.reminderDays = Number(e.target.value); saveState(); render(); toast(`Reminders set to ${state.reminderDays}d before`); });
+    main.querySelector('#pref-def-pm').addEventListener('change', (e) => { state.defaultPaymentMethod = e.target.value; saveState(); toast('Default payment updated'); });
+    main.querySelector('#btn-clear-cancelled').addEventListener('click', () => confirmDialog({
+      title: 'Clear cancelled items?', message: `Permanently remove ${cancelledCount} cancelled subscription(s).`, confirmLabel: 'Clear',
+      onConfirm() { state.subscriptions = state.subscriptions.filter(s => s.status !== 'cancelled'); saveState(); render(); toast('Cleared cancelled items'); }
+    }));
+    main.querySelector('#btn-reset').addEventListener('click', () => confirmDialog({
+      title: 'Reset sample data?', message: 'Restores default subscriptions, Home Loan, Personal Loan, and 3 sample credit cards.', confirmLabel: 'Reset',
+      onConfirm() { state.subscriptions = buildSeedSubscriptions(); state.cards = buildSeedCards(); state.selectedLoanId = 'sub-homeloan'; state.selectedCardId = 'card-hdfc-visa'; state.selectedCategory = null; saveState(); render(); toast('Sample data restored'); }
+    }));
+  }
+
+  function renderNav() {
+    const nav = document.getElementById('bottom-nav');
+    if (state.view === 'details') { nav.classList.add('hidden'); return; }
+    nav.classList.remove('hidden');
+    nav.querySelectorAll('.nav-btn').forEach(btn => {
+      const active = state.view === btn.dataset.nav;
+      btn.className = `nav-btn flex-1 flex flex-col items-center justify-center py-2 px-2 rounded-full transition-all text-[11px] font-semibold gap-0.5 ${
+        active ? 'bg-slate-200/90 dark:bg-white/15 text-slate-900 dark:text-white shadow-sm' : 'text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-white'
+      }`;
+    });
+  }
+
+  function render() {
+    applyTheme();
+    renderHeader();
+    const main = document.getElementById('main-content');
+    if (state.view === 'home') renderHome(main);
+    else if (state.view === 'calendar') renderCalendar(main);
+    else if (state.view === 'loans') renderLoans(main);
+    else if (state.view === 'cards') renderCards(main);
+    else if (state.view === 'settings') renderSettings(main);
+    else if (state.view === 'details') renderDetails(main);
+    renderNav();
+    if (window.lucide) lucide.createIcons();
+  }
+
+  document.querySelectorAll('.nav-btn').forEach(btn => btn.addEventListener('click', () => {
+    state.view = btn.dataset.nav;
+    state.selectedSubId = null;
+    render();
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }));
+
+  document.getElementById('import-file-input').addEventListener('change', (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      try {
+        const parsed = JSON.parse(String(reader.result));
+        if (!Array.isArray(parsed.subscriptions)) throw new Error('Invalid');
+        state.subscriptions = parsed.subscriptions;
+        if (parsed.profileName) state.profileName = parsed.profileName;
+        if (parsed.currency && CURRENCIES[parsed.currency]) state.currency = parsed.currency;
+        if (parsed.monthlyBudget !== undefined) state.monthlyBudget = Number(parsed.monthlyBudget);
+        if (Array.isArray(parsed.cards)) state.cards = parsed.cards;
+        if (parsed.numberFormat) state.numberFormat = parsed.numberFormat;
+        if (parsed.reminderDays) state.reminderDays = Number(parsed.reminderDays);
+        if (parsed.defaultCycle) state.defaultCycle = parsed.defaultCycle;
+        if (parsed.defaultPaymentMethod) state.defaultPaymentMethod = parsed.defaultPaymentMethod;
+        if (parsed.accentColor && ACCENTS[parsed.accentColor]) state.accentColor = parsed.accentColor;
+        saveState(); render(); toast(`Restored ${parsed.subscriptions.length} items`);
+      } catch (_) { toast('Could not import backup', 'error'); }
+      e.target.value = '';
+    };
+    reader.readAsText(file);
+  });
+
+  render();
+  if (state.cardAlertsEnabled) {
+    const dueNow = getCardAlerts();
+    if (dueNow.length > 0) {
+      const first = dueNow[0];
+      const msg = `${first.card.bank} (•••• ${first.card.last4}) ${first.daysLeft === 0 ? 'due today!' : 'due tomorrow (1 day left)!'}`;
+      setTimeout(() => {
+        toast(`Reminder: ${msg}`);
+        triggerBrowserNotification('Credit Card Due Alert', `${msg} Amount: ${fmtMoney(first.card.outstanding, 0)}`);
+      }, 650);
+    }
+  }
+})();
+</script>
+</body>
+</html>
